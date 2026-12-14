@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Wizard page: Install key, Docker, nginx, certbot, firewall; create the deploy account. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.tano.tanoops.ui.wizard.PreparePageController"
+      styleClass="screen" spacing="12">
+    <Label text="PreparePage" styleClass="screen-title"/>
+</VBox>

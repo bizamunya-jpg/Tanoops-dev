@@ -1,0 +1,9 @@
+/* TanoOps look and feel */
+.screen {
+    -fx-padding: 24;
+}
+
+.screen-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}

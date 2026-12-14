@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<!-- Wizard page: First deploy of each environment. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.tano.tanoops.ui.wizard.DeployPageController"
+      styleClass="screen" spacing="12">
+    <Label text="DeployPage" styleClass="screen-title"/>
+</VBox>

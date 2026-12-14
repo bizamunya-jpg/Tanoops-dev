@@ -1,0 +1,16 @@
+target/
+*.class
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Never commit secrets
+.env
+.env.*
+!.env.example
+
+README.md

@@ -1,0 +1,15 @@
+[Unit]
+Description=TanoOps branch watcher
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=deploy
+ExecStart=/opt/tanoops/tanoops-watcher.sh
+Restart=always
+RestartSec=10
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target
