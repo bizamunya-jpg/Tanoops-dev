@@ -4,16 +4,33 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * An app: name, repository, health path and its environments; refuses duplicate ports.
  */
 public record AppConfig(String name, String repo, String healthPath, List<Environment> environments) {
 
+    /**
+     * App name: used for folders, Docker containers and nginx files on the server.
+     * Lower-case letter first, then lower-case letters, digits or -, not ending in -; 2-40 characters.
+     */
+    private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,38}[a-z0-9]");
+
+    /** Health path: starts with /, then URL-safe characters only. */
+    private static final Pattern HEALTH_PATH = Pattern.compile("/[A-Za-z0-9._~/-]*");
+
     public AppConfig {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(repo, "repo");
         Objects.requireNonNull(healthPath, "healthPath");
+        if (!NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException(
+                    "App name must be 2-40 lower-case letters, digits or -, starting with a letter: " + name);
+        }
+        if (!HEALTH_PATH.matcher(healthPath).matches()) {
+            throw new IllegalArgumentException("Health path must start with / and contain no spaces: " + healthPath);
+        }
         environments = List.copyOf(environments);
         Set<Integer> used = new HashSet<>();
         for (Environment env : environments) {
@@ -21,6 +38,5 @@ public record AppConfig(String name, String repo, String healthPath, List<Enviro
                 throw new IllegalArgumentException("Port used twice in " + env.name());
             }
         }
-        // TODO validate name and health path syntax
     }
 }
