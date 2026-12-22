@@ -8,18 +8,31 @@ import javafx.stage.Stage;
  */
 public final class TanoOpsApp extends Application {
 
+    /**
+     * Sign-in is off for now (no GitHub OAuth client ID yet): the app opens on the dashboard.
+     * Set to true, or run with {@code -Dtanoops.signin=true}, to turn it back on.
+     */
+    static final boolean SIGN_IN_ENABLED = false;
+
+    private AppContext context;
+
     @Override
     public void start(Stage stage) {
-        AppContext context = new AppContext();
+        context = new AppContext(getHostServices());
         Navigator navigator = new Navigator(stage, context);
         stage.setTitle("TanoOps");
-        navigator.show(Navigator.Screen.SIGN_IN);
+        stage.setMinWidth(800);
+        stage.setMinHeight(560);
+        boolean signIn = SIGN_IN_ENABLED || Boolean.getBoolean("tanoops.signin");
+        navigator.show(signIn ? Navigator.Screen.SIGN_IN : Navigator.Screen.DASHBOARD);
         stage.show();
     }
 
     @Override
     public void stop() {
-        // TODO close services (background executor, SSH pool) via AppContext
+        if (context != null) {
+            context.close();
+        }
     }
 
     public static void main(String[] args) {

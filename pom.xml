@@ -48,6 +48,20 @@
             <version>0.3.0</version>
         </dependency>
 
+        <!-- OS keychain: macOS Keychain, Windows Credential Manager, Linux Secret Service -->
+        <dependency>
+            <groupId>com.github.javakeyring</groupId>
+            <artifactId>java-keyring</artifactId>
+            <version>1.0.4</version>
+        </dependency>
+
+        <!-- Argon2id for the optional master password -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.87</version>
+        </dependency>
+
         <!-- JSON (local registry, GitHub API) -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

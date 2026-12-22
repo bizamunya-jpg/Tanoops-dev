@@ -1,11 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Sign in with GitHub: shows the device-flow code and waits for approval. -->
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="co.tano.tanoops.ui.signin.SignInController"
-      styleClass="screen" spacing="12">
-    <Label text="SignIn" styleClass="screen-title"/>
-</VBox>
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="co.tano.tanoops.ui.signin.SignInController"
+           styleClass="screen, signin">
+
+    <VBox styleClass="card" spacing="18" maxWidth="480" maxHeight="-Infinity">
+        <VBox spacing="4">
+            <Label text="TanoOps" styleClass="brand"/>
+            <Label text="Push code to a branch, and that environment updates itself."
+                   styleClass="muted" wrapText="true"/>
+        </VBox>
+
+        <!-- Master password (only when one is set) -->
+        <VBox fx:id="unlockPane" spacing="10">
+            <Label text="TanoOps is locked on this laptop" styleClass="section-title"/>
+            <PasswordField fx:id="masterField" promptText="Master password" onAction="#unlock"/>
+            <Label fx:id="unlockError" styleClass="error" wrapText="true"/>
+            <HBox spacing="12" alignment="CENTER_LEFT">
+                <Button fx:id="unlockButton" text="Unlock" defaultButton="true" styleClass="primary"
+                        onAction="#unlock"/>
+                <Hyperlink text="Forgot it? Sign in with GitHub again" onAction="#forgotMasterPassword"/>
+            </HBox>
+        </VBox>
+
+        <!-- Working… -->
+        <HBox fx:id="busyPane" spacing="10" alignment="CENTER_LEFT">
+            <ProgressIndicator styleClass="small-spinner"/>
+            <Label fx:id="busyLabel" wrapText="true"/>
+        </HBox>
+
+        <!-- Not signed in -->
+        <VBox fx:id="startPane" spacing="12">
+            <Label text="Sign in with your GitHub account. TanoOps has no passwords of its own; GitHub decides who can release to production."
+                   wrapText="true"/>
+            <Button fx:id="startButton" text="Sign in with GitHub" defaultButton="true" styleClass="primary"
+                    onAction="#startSignIn"/>
+        </VBox>
+
+        <!-- Device-flow code -->
+        <VBox fx:id="codePane" spacing="12">
+            <Label text="1. Copy this code" styleClass="step"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="userCode" styleClass="user-code"/>
+                <Button fx:id="copyButton" text="Copy" onAction="#copyCode"/>
+            </HBox>
+            <Label text="2. Paste it on GitHub and approve TanoOps" styleClass="step"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button text="Copy code and open GitHub" defaultButton="true" styleClass="primary"
+                        onAction="#openGitHub"/>
+                <Hyperlink fx:id="verificationLink" onAction="#openGitHub"/>
+            </HBox>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <ProgressIndicator styleClass="small-spinner"/>
+                <Label fx:id="waitLabel" styleClass="muted" wrapText="true"/>
+            </HBox>
+            <Button text="Cancel" cancelButton="true" onAction="#cancelSignIn"/>
+        </VBox>
+
+        <!-- Something went wrong -->
+        <VBox fx:id="errorPane" spacing="12">
+            <Label fx:id="errorLabel" styleClass="error" wrapText="true"/>
+            <Button fx:id="retryButton" text="Try again" defaultButton="true" onAction="#retry"/>
+        </VBox>
+    </VBox>
+</StackPane>

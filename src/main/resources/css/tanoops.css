@@ -7,3 +7,57 @@
     -fx-font-size: 20px;
     -fx-font-weight: bold;
 }
+
+.muted {
+    -fx-text-fill: #5b6470;
+}
+
+.error {
+    -fx-text-fill: #b42318;
+}
+
+.primary {
+    -fx-base: #1f6feb;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+/* Sign-in */
+.signin {
+    -fx-background-color: #f4f6f8;
+}
+
+.signin .card {
+    -fx-background-color: white;
+    -fx-background-radius: 10;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 10;
+    -fx-padding: 32;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.08), 16, 0, 0, 4);
+}
+
+.brand {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.section-title,
+.step {
+    -fx-font-weight: bold;
+}
+
+.user-code {
+    -fx-font-family: "Menlo", "Consolas", monospace;
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 14;
+    -fx-background-color: #f4f6f8;
+    -fx-background-radius: 6;
+}
+
+.small-spinner {
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+    -fx-max-width: 18;
+    -fx-max-height: 18;
+}
