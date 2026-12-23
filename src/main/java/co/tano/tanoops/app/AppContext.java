@@ -5,11 +5,14 @@ import co.tano.tanoops.github.GitHubAuth;
 import co.tano.tanoops.security.Keychain;
 import co.tano.tanoops.security.MasterPassword;
 import co.tano.tanoops.service.BackgroundExecutor;
+import co.tano.tanoops.service.ServerService;
 import co.tano.tanoops.service.SignInService;
 import co.tano.tanoops.ssh.HostKeyStore;
 import co.tano.tanoops.ssh.KeyService;
 import co.tano.tanoops.ssh.SshPool;
+import co.tano.tanoops.ssh.SftpUploader;
 import co.tano.tanoops.ssh.SshService;
+import co.tano.tanoops.ssh.StepRunner;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -32,7 +35,10 @@ public final class AppContext implements AutoCloseable {
     private final Keychain keychain = Keychain.system();
     private final KeyService keys = new KeyService(keychain);
     private final MasterPassword masterPassword = MasterPassword.inUserHome();
-    private final SshService ssh = new SshService(HostKeyStore.inUserHome());
+    private final HostKeyStore hostKeys = HostKeyStore.inUserHome();
+    private final SshService ssh = new SshService(hostKeys);
+    private final StepRunner steps = new StepRunner(new SftpUploader());
+    private final ServerService servers = new ServerService(ssh, hostKeys, steps, keys, () -> "tanoops-" + login());
     private final SshPool sshPool;
     private final SignInService signIn;
     private volatile SignInService.Account account;
@@ -71,6 +77,14 @@ public final class AppContext implements AutoCloseable {
         return ssh;
     }
 
+    public ServerService servers() {
+        return servers;
+    }
+
+    public StepRunner steps() {
+        return steps;
+    }
+
     public SshPool sshPool() {
         return sshPool;
     }
@@ -88,7 +102,7 @@ public final class AppContext implements AutoCloseable {
         return account == null ? "user" : account.user().login();
     }
 
-    // TODO add ServerService, DeployService, AppService, HealthService, LogService, DiagnosisService
+    // TODO add DeployService, AppService, HealthService, LogService, DiagnosisService
 
     @Override
     public void close() {

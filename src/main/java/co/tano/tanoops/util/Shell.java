@@ -12,4 +12,12 @@ public final class Shell {
     public static String quote(String value) {
         return "'" + value.replace("'", "'\\''") + "'";
     }
+
+    /**
+     * Prefixes {@code command} with {@code sudo -n} (never prompts: fails at once if a
+     * password would be needed) when {@code sudo} is true.
+     */
+    public static String sudo(String command, boolean sudo) {
+        return sudo ? "sudo -n " + command : command;
+    }
 }

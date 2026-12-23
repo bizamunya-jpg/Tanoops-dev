@@ -1,5 +1,6 @@
 package co.tano.tanoops.ssh;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -37,6 +38,14 @@ public final class SshConnection implements AutoCloseable {
      * @throws CancellationException if {@link #cancel()} was called while it ran
      */
     public int run(String command, Consumer<String> onLine, Duration timeout) throws IOException {
+        return run(command, null, onLine, timeout);
+    }
+
+    /**
+     * As {@link #run(String, Consumer, Duration)}, sending {@code stdin} to the command
+     * (e.g. a script for {@code bash -s}); end of input follows it.
+     */
+    public int run(String command, byte[] stdin, Consumer<String> onLine, Duration timeout) throws IOException {
         Consumer<String> sink = line -> {
             synchronized (onLine) {
                 onLine.accept(line);
@@ -49,6 +58,9 @@ public final class SshConnection implements AutoCloseable {
                 LineOutputStream err = new LineOutputStream(sink)) {
             channel.setOut(out);
             channel.setErr(err);
+            if (stdin != null) {
+                channel.setIn(new ByteArrayInputStream(stdin));
+            }
             channel.open().verify(timeout);
             Set<ClientChannelEvent> events = channel.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), timeout);
             if (cancelled.remove(channel)) {
