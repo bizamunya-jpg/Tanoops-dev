@@ -1,5 +1,6 @@
 package co.tano.tanoops.store;
 
+import co.tano.tanoops.Posix;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,7 +44,9 @@ class LocalRegistryTest {
         List<LocalRegistry.Entry> apps = new LocalRegistry(file).list();
         assertEquals(List.of("blog", "shop"), apps.stream().map(e -> e.app().name()).toList());
         assertEquals(entry("shop", "203.0.113.9"), apps.get(1), "records survive JSON unchanged");
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+        if (Posix.supported(file)) {
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+        }
 
         assertTrue(registry.remove("blog"));
         assertFalse(registry.remove("blog"));

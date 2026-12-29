@@ -1,6 +1,7 @@
 package co.tano.tanoops.app;
 
 import javafx.application.Application;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
@@ -21,6 +22,12 @@ public final class TanoOpsApp extends Application {
         context = new AppContext(getHostServices());
         Navigator navigator = new Navigator(stage, context);
         stage.setTitle("TanoOps");
+        for (int size : new int[] {16, 32, 64, 128, 256}) {
+            var icon = TanoOpsApp.class.getResource("/icons/tanoops-" + size + ".png");
+            if (icon != null) {
+                stage.getIcons().add(new Image(icon.toExternalForm()));
+            }
+        }
         stage.setMinWidth(800);
         stage.setMinHeight(560);
         boolean signIn = SIGN_IN_ENABLED || Boolean.getBoolean("tanoops.signin");

@@ -1,0 +1,11 @@
+# Scripts run on Linux servers: always LF, also in Windows checkouts.
+*.sh text eol=lf
+*.java text
+*.fxml text
+*.css text
+*.yml text
+*.md text
+# Icons are binary.
+*.icns binary
+*.ico binary
+*.png binary

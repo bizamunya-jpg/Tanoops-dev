@@ -1,0 +1,51 @@
+# SHA-256 of every dependency jar (all scopes), checked in CI by ci/VerifyDependencies.java.
+# JavaFX jars are listed for every platform TanoOps is built on.
+# Regenerate after a deliberate dependency change and review the diff:
+#   mvn dependency:list -DoutputAbsoluteArtifactFilename=true -DoutputFile=target/dependencies.txt
+#   java ci/VerifyDependencies.java write target/dependencies.txt ci/dependency-checksums.txt
+at.favre.lib:hkdf:jar:1.1.0 81ec4c56e740d440bc9426fa600caee4abb6e9f4ceff576e9cece7c3817c5a06
+com.fasterxml.jackson.core:jackson-annotations:jar:2.18.2 581bd61000ef7648943f781ca05689e56d03f6052748365a8e2b3a9b5d3fa32f
+com.fasterxml.jackson.core:jackson-core:jar:2.18.2 d8054ae7c0d1c2d2f55d28e46026ebe5892881f3fab5f439233184381c3b4a1f
+com.fasterxml.jackson.core:jackson-databind:jar:2.18.2 4b364e6850dc89172fcf1d4dd26b8ff5488eda44ff4657e22dd265203dd5ab3c
+com.github.hypfvieh:dbus-java-core:jar:4.2.1 3a7b9fd543a1be94de99009c36ac1803f08d6d12357706c8f5040855315469d1
+com.github.hypfvieh:dbus-java-transport-native-unixsocket:jar:4.2.1 bb67de9bd08148123b918458efc78055146bd5ae1538487cf4a018dd0f644837
+com.github.javakeyring:java-keyring:jar:1.0.4 edcd0db19e5a216265da034615b8bef1380168d489153f390adc484493c9aa5a
+de.swiesend:secret-service:jar:1.8.1-jdk17 03ba2ecda8aad358a917d236de854fd746f6e6ccd9a74b62f7c524773330a346
+net.i2p.crypto:eddsa:jar:0.3.0 4dda1120db856640dbec04140ed23242215a075fe127bdefa0dcfa29fb31267d
+net.java.dev.jna:jna-platform:jar:5.13.0 474d7b88f6e97009b6ec1d98c3024dd95c23187c65dabfbc35331bcac3d173dd
+net.java.dev.jna:jna:jar:5.13.0 66d4f819a062a51a1d5627bffc23fac55d1677f0e0a1feba144aabdd670a64bb
+org.apache.sshd:sshd-common:jar:2.14.0 0f8de48ee6fdbee0dafeb7bd69e5402e3e3e666f3ac81c2158bee0c49360b5c6
+org.apache.sshd:sshd-core:jar:2.14.0 94ae95a43910c3eb0698bf97dc004a5d98946d062e72d6c2ea58158e311915af
+org.apache.sshd:sshd-sftp:jar:2.14.0 b43de672ba3c84c066a4393cd21fbafe8bbebe6c37490a5045db08be9e4fc761
+org.apiguardian:apiguardian-api:jar:1.1.2 b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38
+org.bouncycastle:bcprov-jdk18on:jar:1.87 12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa
+org.junit.jupiter:junit-jupiter-api:jar:5.11.3 5d8147a60f49453973e250ed68701b7ff055964fe2462fc2cb1ec1d6d44889ba
+org.junit.jupiter:junit-jupiter-engine:jar:5.11.3 e62420c99f7c0d59a2159a2ef63e61877e9c80bd722c03ca8bf3bdcea050a589
+org.junit.jupiter:junit-jupiter-params:jar:5.11.3 0f798ebec744c4e6605fd4f2072f41a8e989e2d469e21db5aa67cf799c0b51ec
+org.junit.jupiter:junit-jupiter:jar:5.11.3 ac7578efed162367c3ddc006338e07d4571510fd9866642ea93d5b9e4ed2f665
+org.junit.platform:junit-platform-commons:jar:1.11.3 be262964b0b6b48de977c61d4f931df8cf61e80e750cc3f3a0a39cdd21c1008c
+org.junit.platform:junit-platform-engine:jar:1.11.3 0043f72f611664735da8dc9a308bf12ecd2236b05339351c4741edb4d8fab0da
+org.openjfx:javafx-base:jar:21.0.5 184dfc4542305fc57b06454807f36d6b71ac53018a69589de7fdc77410989025
+org.openjfx:javafx-base:jar:linux:21.0.5 c0e046db22a4052f4eb0050b32bcd95930c98991a945769ffdf6940e4535ee97
+org.openjfx:javafx-base:jar:mac-aarch64:21.0.5 bb8c2ce3832f677738accf4ab093947772a329381754da9ff5c3cf5afa9da269
+org.openjfx:javafx-base:jar:mac:21.0.5 dc63870cf5f2648d74833fcfb456b881d0318fedec73c191ed8f32c00077cff9
+org.openjfx:javafx-base:jar:win:21.0.5 4e9de66524a39fa59ee2cd4952270900bc9fe495b28477435efa08144de1d206
+org.openjfx:javafx-controls:jar:21.0.5 7e74ff934c0b07fd789d853ae808909ff5e546a508c6b0c5c358e41c503a77f4
+org.openjfx:javafx-controls:jar:linux:21.0.5 670f05d2b190f94f14cecbfce8e46117b99ecd76f22a487b4fbdaf881acb598c
+org.openjfx:javafx-controls:jar:mac-aarch64:21.0.5 944b033205e756e7494c9f81fb7fa2637bbb0c9789dd8a039ea0633e318fafef
+org.openjfx:javafx-controls:jar:mac:21.0.5 8ea63dd423a47e16ebbbbaee876eeb91f30260fa1b3836f862af0e85777daa28
+org.openjfx:javafx-controls:jar:win:21.0.5 c689de189abaa839eaf628d4b34aa176f6661e0d62ca918cb4af7544172e6a60
+org.openjfx:javafx-fxml:jar:21.0.5 17e91413581f3340effc66ae0694ffe7b3e61c2a70898e3434554bef33a2b5e7
+org.openjfx:javafx-fxml:jar:linux:21.0.5 6ff1ddc1bace70ddd95e0e50a01917bb8d93340f6f372ba247cb55bdd6a50f93
+org.openjfx:javafx-fxml:jar:mac-aarch64:21.0.5 06729e834655f7b7ad813a5231405fc319f5f7111a22da94147479f059322529
+org.openjfx:javafx-fxml:jar:mac:21.0.5 8a37ac63eb59d8f9d008b0a682b280f6d902fbf4287ff18da6f7fd1b0ed0f332
+org.openjfx:javafx-fxml:jar:win:21.0.5 c9d70303383024cdf4a204b7d94362e96e645b6a05646d689da1e1a8af56efaa
+org.openjfx:javafx-graphics:jar:21.0.5 0a33d1d46d215215704882400c4a0efd5cc6b47d58848adcb048c6c818c01027
+org.openjfx:javafx-graphics:jar:linux:21.0.5 a566893c2a74b47184bd75a0434edf489d83ab5a232df7c5216594beed34151a
+org.openjfx:javafx-graphics:jar:mac-aarch64:21.0.5 ed823c061ce56bc58a18b202a1802a9e66b3a436ddd8a872119498a319e30583
+org.openjfx:javafx-graphics:jar:mac:21.0.5 67b38ba3334c91f2b8b8585ea8d025725d8db6a1ef28bf4b78f46c56cb9ddca9
+org.openjfx:javafx-graphics:jar:win:21.0.5 0c5ce5a4f27be1d0c898c29fae86356f5ccf78401cc6bd243fc146f4a61dff74
+org.opentest4j:opentest4j:jar:1.3.0 48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b
+org.slf4j:jcl-over-slf4j:jar:1.7.36 ab57ca8fd223772c17365d121f59e94ecbf0ae59d08c03a3cb5b81071c019195
+org.slf4j:slf4j-api:jar:1.7.36 d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0
+pt.davidafsilva.apple:jkeychain:jar:1.1.0 0c100a04f7006f1a6e471385305d8839120568edbd80f57b787b71ab8d79b173

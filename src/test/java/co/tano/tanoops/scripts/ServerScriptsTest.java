@@ -1,5 +1,6 @@
 package co.tano.tanoops.scripts;
 
+import co.tano.tanoops.Posix;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -194,6 +195,7 @@ class ServerScriptsTest {
     }
 
     private static void executable(Path file, String text) throws IOException {
+        Posix.assumeFileModes(file);
         Files.writeString(file, text);
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
     }

@@ -1,5 +1,6 @@
 package co.tano.tanoops.scripts;
 
+import co.tano.tanoops.Posix;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -61,6 +62,7 @@ class StatusScriptsTest {
     void setUp() throws Exception {
         assumeTrue(have("bash", "-c", "true") && have("git", "--version") && have("curl", "--version"),
                 "needs bash, git and curl");
+        Posix.assumeFileModes(dir);
         frontend = http(200);
         backend = http(200);
 

@@ -1,5 +1,6 @@
 package co.tano.tanoops.service;
 
+import co.tano.tanoops.Posix;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -62,6 +63,7 @@ class DeployServiceTest {
 
     @BeforeEach
     void start() throws Exception {
+        Posix.assumeFileModes(dir); // uploads check their mode
         root = dir.resolve("server");
         for (String d : List.of("opt/tanoops", "etc/tanoops/nginx", "apps/demo/test", "etc/systemd/system")) {
             Files.createDirectories(root.resolve(d));
@@ -111,6 +113,9 @@ class DeployServiceTest {
 
     @AfterEach
     void stop() throws IOException {
+        if (server == null) {
+            return; // skipped
+        }
         connection.close();
         ssh.close();
         server.close();

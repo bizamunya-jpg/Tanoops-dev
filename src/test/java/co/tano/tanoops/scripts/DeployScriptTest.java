@@ -1,5 +1,6 @@
 package co.tano.tanoops.scripts;
 
+import co.tano.tanoops.Posix;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,7 @@ class DeployScriptTest {
     void setUp() throws Exception {
         assumeTrue(have("bash", "-c", "true") && have("git", "--version") && have("curl", "--version"),
                 "needs bash, git and curl");
+        Posix.assumeFileModes(dir);
         opt = Files.createDirectories(dir.resolve("opt"));
         executable(opt.resolve("deploy.sh"), Resources.script("deploy.sh"));
         executable(opt.resolve("tanoops-watcher.sh"), Resources.script("tanoops-watcher.sh"));

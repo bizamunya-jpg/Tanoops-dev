@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Findings of OWASP Dependency-Check that were looked at and do not apply to TanoOps.
+  Each suppression says why, who decided and until when; it then has to be looked at again.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

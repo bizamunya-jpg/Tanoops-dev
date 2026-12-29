@@ -1,0 +1,116 @@
+# Builds the installers for a version tag (v1.0.0) and publishes them as a GitHub Release
+# with SHA-256 checksums and the SBOM:
+#   TanoOps-<version>-windows-x64.msi, -macos-x64.dmg (Intel), -macos-arm64.dmg (Apple Silicon)
+# Installers are not signed in 1.0; the release notes say how to open them the first time.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Installer (${{ matrix.label }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-2022
+            label: windows-x64
+            ext: msi
+          - os: macos-15-intel
+            label: macos-x64
+            ext: dmg
+          - os: macos-15
+            label: macos-arm64
+            ext: dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Verify dependency checksums
+        run: |
+          mvn -B -q --strict-checksums dependency:list -DoutputAbsoluteArtifactFilename=true \
+              -DoutputFile=target/dependencies.txt
+          java ci/VerifyDependencies.java check target/dependencies.txt ci/dependency-checksums.txt
+
+      - name: Build and test
+        run: mvn -B --strict-checksums -Drevision="$VERSION" -Pinstaller verify
+
+      - name: WiX on the PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            $bin = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3*\bin" -Directory | Select-Object -First 1
+            if (-not $bin) { choco install wixtoolset --version=3.14.1 -y --no-progress
+              $bin = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3*\bin" -Directory | Select-Object -First 1 }
+            $bin.FullName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
+      - name: Installer
+        run: |
+          bash src/main/packaging/build-installer.sh "$VERSION"
+          mkdir -p dist
+          cp target/installer/*.${{ matrix.ext }} "dist/TanoOps-$VERSION-${{ matrix.label }}.${{ matrix.ext }}"
+          ls -l dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.label }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Version from the tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: SBOM
+        run: mvn -B -q --strict-checksums -Drevision="$VERSION" package -DskipTests
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cp target/bom.json "dist/TanoOps-$VERSION-sbom.cdx.json"
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed "s/{{VERSION}}/$VERSION/g" ci/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "TanoOps $VERSION" --notes-file notes.md
