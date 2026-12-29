@@ -82,7 +82,7 @@ slow and stressful.
 | Role | Who | Can do |
 |---|---|---|
 | **Developer** | Tano developers, interns | Sign in; view apps they have server access to; deploy test and staging by pushing; edit test/staging values; view logs; roll back test/staging; open pull requests to production |
-| **Lead** | Senior developers / team leads | Everything a developer can, plus: set up new servers and apps, approve production pull requests, edit production values, roll back production, protect production |
+| **Lead** | Senior developers / team leads | Everything a developer can, plus: set up new servers and apps, approve and merge production pull requests (only the leads team may push or merge to the production branch), edit production values, roll back production, protect production |
 
 **Version 1.0 limit:** roles are enforced on GitHub (branch protection decides who can
 release to production) and by confirmations in the app, not yet by the servers
@@ -228,7 +228,8 @@ certbot adds HTTPS and renews certificates automatically.
 - **Edit environment** — change values; restarts only that environment.
 - **Rollback** — choose a recent deploy; production requires typing the app name.
 - **Change branch, domains or ports** — rewrites config and nginx, restarts.
-- **Protect production** — sets required pull-request review on the production branch.
+- **Protect production** — on the production branch: one required pull-request review,
+  and only the leads team may push or merge (admins included).
 - **Add CI** — opens a pull request with a test workflow; the team decides.
 - **Add existing app** — reads an existing TanoOps server's configuration so teammates
   and new laptops can see it.
@@ -305,7 +306,7 @@ systemd: tanoops-watcher.service (user deploy, low priority)
 | Least privilege | App work runs as `deploy`, not root; ports bound to 127.0.0.1 |
 | Input | All values validated, then shell-quoted |
 | Server hardening | ufw (22/80/443 only), fail2ban, automatic security updates |
-| Production | Branch protection with required review; confirmation in the app |
+| Production | Branch protection: required review, pushes and merges limited to the leads team; confirmation in the app |
 | Supply chain | Dependency verification and scanning; installers built in CI; checksums |
 | Known v1.0 gaps | No encrypted `.env` backups; roles not yet enforced on servers; unsigned installers |
 
@@ -377,4 +378,4 @@ Collected during the pilot and compared with today's manual process:
 | Health path | The URL an app answers with 2xx when it is working, e.g. `/health/` |
 | Wizard | The guided flow that sets up a new app on a new server |
 | Lead | A person allowed to release to production and set up servers |
-| Branch protection | GitHub setting that requires an approved pull request before merging |
+| Branch protection | GitHub setting that requires an approved pull request before merging and limits who may push or merge |

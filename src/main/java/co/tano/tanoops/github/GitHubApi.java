@@ -25,6 +25,8 @@ public final class GitHubApi {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern FILE_PATH = Pattern.compile("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*");
+    /** A team slug: lower-case letters, digits, - and _. */
+    private static final Pattern TEAM = Pattern.compile("[a-z0-9][a-z0-9_-]*");
     private static final Pattern REPO = Pattern.compile("[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
     private static final Pattern BRANCH = Pattern.compile("[A-Za-z0-9._][A-Za-z0-9._/-]*");
 
@@ -122,8 +124,23 @@ public final class GitHubApi {
         return Optional.of(response.body());
     }
 
-    /** A branch's protection: how many approving reviews a pull request needs (0: none). */
-    public record Protection(int requiredReviews) {
+    /**
+     * A branch's protection.
+     *
+     * @param requiredReviews how many approving reviews a pull request needs (0: none)
+     * @param pushTeams       slugs of the teams that may push or merge to it
+     * @param pushUsers       logins of the people who may push or merge to it
+     * @param restricted      false if anyone with write access may push or merge
+     */
+    public record Protection(int requiredReviews, List<String> pushTeams, List<String> pushUsers, boolean restricted) {
+        public Protection {
+            pushTeams = List.copyOf(pushTeams);
+            pushUsers = List.copyOf(pushUsers);
+        }
+    }
+
+    /** A team of an organisation: {@code slug} is what the API uses, {@code name} what people see. */
+    public record Team(String slug, String name) {
     }
 
     /** The branch's protection; empty if it has none. Needs admin rights on the repository. */
@@ -135,25 +152,64 @@ public final class GitHubApi {
         }
         check(response, "GET", path);
         JsonNode body = JSON.readTree(response.body());
+        JsonNode restrictions = body.path("restrictions");
+        List<String> teams = new ArrayList<>();
+        List<String> users = new ArrayList<>();
+        restrictions.path("teams").forEach(t -> teams.add(t.path("slug").asText()));
+        restrictions.path("users").forEach(u -> users.add(u.path("login").asText()));
         return Optional.of(new Protection(
-                body.path("required_pull_request_reviews").path("required_approving_review_count").asInt(0)));
+                body.path("required_pull_request_reviews").path("required_approving_review_count").asInt(0),
+                teams, users, restrictions.isObject()));
     }
 
     /**
-     * Requires pull requests with {@code reviews} approving reviews before anything reaches
-     * {@code branch}. Replaces the branch's earlier protection settings.
+     * The teams of the organisation that owns {@code repo} (first 100).
+     *
+     * @throws GitHubException if the owner is a personal account: only organisations have teams
      */
-    public void protectBranch(String repo, String branch, int reviews) throws IOException, InterruptedException {
+    public List<Team> teams(String repo) throws IOException, InterruptedException {
+        repoPath(repo);
+        String org = repo.substring(0, repo.indexOf('/'));
+        String path = "orgs/" + org + "/teams?per_page=100";
+        HttpResponse<String> response = send("GET", path, null);
+        if (response.statusCode() == 404) {
+            throw new GitHubException(404, repo + " belongs to a personal account, not an organisation (or you "
+                    + "cannot see " + org + "'s teams). Only an organisation's repository can limit who pushes to a "
+                    + "branch.");
+        }
+        check(response, "GET", path);
+        List<Team> teams = new ArrayList<>();
+        JSON.readTree(response.body()).forEach(t -> teams.add(new Team(t.path("slug").asText(),
+                t.path("name").asText(t.path("slug").asText()))));
+        return teams;
+    }
+
+    /**
+     * Protects {@code branch}: every change needs a pull request with {@code reviews}
+     * approving reviews, and only members of {@code team} may push or merge to it. The rule
+     * applies to admins too, so nobody outside the team can bypass it. Replaces the
+     * branch's earlier protection settings.
+     *
+     * @param team the slug of a team (see {@link #teams}) that has write access to the repository
+     */
+    public void protectBranch(String repo, String branch, int reviews, String team)
+            throws IOException, InterruptedException {
         if (reviews < 1 || reviews > 6) {
             throw new IllegalArgumentException("Reviews must be 1-6: " + reviews);
         }
+        if (team == null || !TEAM.matcher(team).matches()) {
+            throw new IllegalArgumentException("Not a team: " + team);
+        }
         var body = JSON.createObjectNode();
         body.putNull("required_status_checks");
-        body.put("enforce_admins", false);
+        body.put("enforce_admins", true);
         body.putObject("required_pull_request_reviews")
                 .put("required_approving_review_count", reviews)
                 .put("dismiss_stale_reviews", true);
-        body.putNull("restrictions");
+        var restrictions = body.putObject("restrictions");
+        restrictions.putArray("users");
+        restrictions.putArray("teams").add(team);
+        restrictions.putArray("apps");
         String path = branchPath(repo, branch) + "/protection";
         HttpResponse<String> response = send("PUT", path, body.toString());
         if (response.statusCode() == 403) {
@@ -164,6 +220,11 @@ public final class GitHubApi {
         if (response.statusCode() == 404) {
             throw new GitHubException(404, "Branch " + branch + " was not found in " + repo
                     + ", or you are not an admin of the repository.");
+        }
+        if (response.statusCode() == 422) {
+            throw new GitHubException(422, "GitHub refused to limit pushes to " + branch + " to the team " + team
+                    + ". The repository must belong to an organisation, and the team must have write access to "
+                    + repo + " (organisation → Teams → " + team + " → Repositories).");
         }
         check(response, "PUT", path);
     }

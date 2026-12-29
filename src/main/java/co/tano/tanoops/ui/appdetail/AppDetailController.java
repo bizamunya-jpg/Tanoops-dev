@@ -3,8 +3,10 @@ package co.tano.tanoops.ui.appdetail;
 import co.tano.tanoops.app.AppContext;
 import co.tano.tanoops.app.Navigator;
 import co.tano.tanoops.deploy.Rollback;
+import co.tano.tanoops.github.GitHubApi;
 import co.tano.tanoops.model.DeployRecord;
 import co.tano.tanoops.model.Environment;
+import co.tano.tanoops.service.AppService;
 import co.tano.tanoops.service.DeployService;
 import co.tano.tanoops.service.HealthService;
 import co.tano.tanoops.store.LocalRegistry;
@@ -17,12 +19,15 @@ import co.tano.tanoops.ui.logs.LogsController;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextInputDialog;
@@ -302,6 +307,15 @@ public class AppDetailController implements Navigator.Opens<String> {
         });
     }
 
+    /** What Protect production needs to decide: the branch's protection and the organisation's teams. */
+    private record ProtectionState(Optional<GitHubApi.Protection> protection, List<GitHubApi.Team> teams) {
+    }
+
+    /**
+     * Only a team of leads may push or merge to production's branch, and every change
+     * needs an approved pull request. GitHub enforces it; the watcher deploys only what
+     * reaches the branch.
+     */
     @FXML
     private void protectProduction() {
         if (busy || entry == null) {
@@ -311,27 +325,58 @@ public class AppDetailController implements Navigator.Opens<String> {
         String branch = e.app().environment("prod").map(Environment::branch).orElse("");
         setBusy(true);
         message.setText("Reading the protection of " + branch + " on GitHub…");
-        context.executor().run(() -> context.apps().productionProtection(e), protection -> {
+        context.executor().run(() -> new ProtectionState(context.apps().productionProtection(e),
+                context.apps().teams(e)), state -> {
             setBusy(false);
             message.setText("");
-            if (protection.isPresent() && protection.get().requiredReviews() > 0) {
-                ConfirmDialog.error(window(), "Production is protected", branch + " already needs "
-                        + protection.get().requiredReviews() + " approving review(s) before a pull request can "
-                        + "be merged.");
+            Optional<GitHubApi.Protection> now = state.protection();
+            if (now.isPresent() && now.get().requiredReviews() > 0 && now.get().restricted()
+                    && now.get().pushUsers().isEmpty() && now.get().pushTeams().size() == 1) {
+                ConfirmDialog.error(window(), "Production is protected", "Only the team "
+                        + now.get().pushTeams().getFirst() + " can push or merge to " + branch + ", and every change "
+                        + "needs " + now.get().requiredReviews() + " approving review(s).");
                 return;
             }
-            if (ConfirmDialog.confirm(window(), "Protect production", "From now on, changes reach " + branch
-                    + " (production) only through a pull request that someone has approved. Direct pushes to "
-                    + branch + " are refused by GitHub.", "Protect " + branch)) {
-                operation("Protect " + branch, () -> {
-                    context.apps().protectProduction(e);
-                    return true;
-                }, r -> done(branch + " now needs an approved pull request."), this::failed);
+            if (state.teams().isEmpty()) {
+                ConfirmDialog.error(window(), "No team of leads", "On GitHub, create a team called "
+                        + AppService.LEADS_TEAM + " in the organisation, add the leads to it and give it write "
+                        + "access to " + e.app().repo() + ". Then try again.");
+                return;
             }
+            chooseLeadsTeam(state.teams()).ifPresent(team -> {
+                if (ConfirmDialog.confirm(window(), "Protect production", "From now on, only members of the team "
+                        + team.name() + " can push or merge to " + branch + " (production), and every change "
+                        + "needs a pull request that someone has approved. GitHub refuses direct pushes from "
+                        + "everyone else, admins included.", "Protect " + branch)) {
+                    operation("Protect " + branch, () -> {
+                        context.apps().protectProduction(e, team.slug());
+                        return true;
+                    }, r -> done("Only " + team.name() + " can now release to " + branch + ", through an approved "
+                            + "pull request."), this::failed);
+                }
+            });
         }, error -> {
             setBusy(false);
             message.setText("Could not read the protection: " + Errors.describe(error));
         });
+    }
+
+    /** Which team holds the leads; the one called "leads" is offered first. */
+    private Optional<GitHubApi.Team> chooseLeadsTeam(List<GitHubApi.Team> teams) {
+        Map<String, GitHubApi.Team> byLabel = new LinkedHashMap<>();
+        for (GitHubApi.Team t : teams) {
+            byLabel.put(t.name().equals(t.slug()) ? t.slug() : t.name() + " (" + t.slug() + ")", t);
+        }
+        String preferred = byLabel.entrySet().stream()
+                .filter(en -> en.getValue().slug().equals(AppService.LEADS_TEAM))
+                .map(Map.Entry::getKey).findFirst()
+                .orElse(byLabel.keySet().iterator().next());
+        ChoiceDialog<String> ask = new ChoiceDialog<>(preferred, byLabel.keySet());
+        ask.initOwner(window());
+        ask.setTitle("Protect production");
+        ask.setHeaderText("Which team are the leads?");
+        ask.setContentText("Only this team may release to production:");
+        return ask.showAndWait().map(byLabel::get);
     }
 
     @FXML

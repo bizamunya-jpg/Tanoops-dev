@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -93,28 +94,61 @@ class GitHubApiTest {
     @Test
     void readsBranchProtection() throws Exception {
         assertTrue(api.branchProtection("tano/demo", "main").isEmpty(), "404: not protected");
-        github.on(PROTECTION, 200, "{\"required_pull_request_reviews\":{\"required_approving_review_count\":2}}");
-        assertEquals(2, api.branchProtection("tano/demo", "main").orElseThrow().requiredReviews());
+        github.on(PROTECTION, 200, "{\"required_pull_request_reviews\":{\"required_approving_review_count\":2}}")
+                .on(PROTECTION, 200, "{\"required_pull_request_reviews\":{\"required_approving_review_count\":1},"
+                        + "\"restrictions\":{\"teams\":[{\"slug\":\"leads\"}],\"users\":[{\"login\":\"alice\"}],"
+                        + "\"apps\":[]}}");
+        GitHubApi.Protection reviewsOnly = api.branchProtection("tano/demo", "main").orElseThrow();
+        assertEquals(2, reviewsOnly.requiredReviews());
+        assertFalse(reviewsOnly.restricted(), "no restrictions: anyone with write access may merge");
+
+        GitHubApi.Protection restricted = api.branchProtection("tano/demo", "main").orElseThrow();
+        assertTrue(restricted.restricted());
+        assertEquals(List.of("leads"), restricted.pushTeams());
+        assertEquals(List.of("alice"), restricted.pushUsers());
     }
 
     @Test
-    void protectsWithRequiredReviews() throws Exception {
+    void onlyTheLeadsTeamMayPushOrMergeAdminsIncluded() throws Exception {
         github.on(PROTECTION, 200, "{}");
-        api.protectBranch("tano/demo", "main", 1);
+        api.protectBranch("tano/demo", "main", 1, "leads");
         FakeGitHub.Request put = github.requestsTo(PROTECTION).getFirst();
         assertEquals("PUT", put.method());
         JsonNode body = new ObjectMapper().readTree(put.body());
         assertEquals(1, body.path("required_pull_request_reviews").path("required_approving_review_count").asInt());
-        assertTrue(body.path("restrictions").isNull());
+        assertEquals("[\"leads\"]", body.path("restrictions").path("teams").toString());
+        assertEquals("[]", body.path("restrictions").path("users").toString(), "no one outside the team");
+        assertEquals("[]", body.path("restrictions").path("apps").toString());
+        assertTrue(body.path("enforce_admins").asBoolean(), "admins outside the team cannot bypass it");
         assertTrue(body.has("required_status_checks"), "GitHub requires the field, even if null");
     }
 
     @Test
-    void protectionOnAFreePrivateRepositoryIsExplained() throws Exception {
-        github.on(PROTECTION, 403, "{\"message\":\"Upgrade to GitHub Pro\"}");
-        GitHubException e = assertThrows(GitHubException.class, () -> api.protectBranch("tano/demo", "main", 1));
-        assertTrue(e.getMessage().contains("paid GitHub plan"), e.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> api.protectBranch("tano/demo", "main;rm", 1));
+    void protectionProblemsAreExplained() throws Exception {
+        github.on(PROTECTION, 403, "{\"message\":\"Upgrade to GitHub Pro\"}")
+                .on(PROTECTION, 422, "{\"message\":\"Validation Failed\"}");
+        GitHubException plan = assertThrows(GitHubException.class,
+                () -> api.protectBranch("tano/demo", "main", 1, "leads"));
+        assertTrue(plan.getMessage().contains("paid GitHub plan"), plan.getMessage());
+
+        GitHubException access = assertThrows(GitHubException.class,
+                () -> api.protectBranch("tano/demo", "main", 1, "leads"));
+        assertTrue(access.getMessage().contains("write access") && access.getMessage().contains("organisation"),
+                access.getMessage());
+
+        assertThrows(IllegalArgumentException.class, () -> api.protectBranch("tano/demo", "main;rm", 1, "leads"));
+        assertThrows(IllegalArgumentException.class, () -> api.protectBranch("tano/demo", "main", 1, "Leads Team"));
+        assertThrows(IllegalArgumentException.class, () -> api.protectBranch("tano/demo", "main", 1, null));
+    }
+
+    @Test
+    void listsTheOrganisationsTeams() throws Exception {
+        github.on("/orgs/tano/teams", 200, "[{\"slug\":\"leads\",\"name\":\"Leads\"},{\"slug\":\"interns\"}]");
+        assertEquals(List.of(new GitHubApi.Team("leads", "Leads"), new GitHubApi.Team("interns", "interns")),
+                api.teams("tano/demo"));
+
+        GitHubException personal = assertThrows(GitHubException.class, () -> api.teams("alice/site"));
+        assertTrue(personal.getMessage().contains("personal account"), personal.getMessage());
     }
 
     @Test

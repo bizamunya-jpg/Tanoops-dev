@@ -295,9 +295,20 @@ public final class AppService {
         return api().branchProtection(entry.app().repo(), productionBranch(entry));
     }
 
-    /** Requires a reviewed pull request (one approval) for every change to production's branch. */
-    public void protectProduction(LocalRegistry.Entry entry) throws IOException, InterruptedException {
-        api().protectBranch(entry.app().repo(), productionBranch(entry), 1);
+    /** The usual name of the team of leads; offered first when protecting production. */
+    public static final String LEADS_TEAM = "leads";
+
+    /** The teams of the repository's organisation, for choosing who may release to production. */
+    public List<GitHubApi.Team> teams(LocalRegistry.Entry entry) throws IOException, InterruptedException {
+        return api().teams(entry.app().repo());
+    }
+
+    /**
+     * Protects production's branch: every change needs a pull request with one approval,
+     * and only members of {@code leadsTeam} may push or merge to it (admins included).
+     */
+    public void protectProduction(LocalRegistry.Entry entry, String leadsTeam) throws IOException, InterruptedException {
+        api().protectBranch(entry.app().repo(), productionBranch(entry), 1, leadsTeam);
     }
 
     /**
