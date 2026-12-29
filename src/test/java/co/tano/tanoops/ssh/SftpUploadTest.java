@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import co.tano.tanoops.deploy.Step;
@@ -115,5 +116,22 @@ class SftpUploadTest {
         }
         assertThrows(IllegalArgumentException.class, () -> uploader.upload(connection, "/apps/x", content, 010000));
         assertThrows(IllegalArgumentException.class, () -> uploader.upload(connection, "/apps/x", content, -1));
+    }
+
+    @Test
+    void readsAFileBackWithoutAnyCommand() throws IOException {
+        Files.writeString(root.resolve("apps/demo/test/.env"), SECRET);
+        byte[] bytes = uploader.read(connection, "/apps/demo/test/.env", 1024).orElseThrow();
+        assertEquals(SECRET, new String(bytes, StandardCharsets.UTF_8));
+        assertTrue(server.commands().isEmpty(), "nothing but SFTP: " + server.commands());
+    }
+
+    @Test
+    void aMissingFileIsEmptyAndATooLargeOneIsRefused() throws IOException {
+        assertTrue(uploader.read(connection, "/apps/demo/test/none", 1024).isEmpty());
+        Files.writeString(root.resolve("apps/demo/test/big"), "x".repeat(2000));
+        IOException e = assertThrows(IOException.class,
+                () -> uploader.read(connection, "/apps/demo/test/big", 1024));
+        assertTrue(e.getMessage().contains("larger than 1024"), e.getMessage());
     }
 }

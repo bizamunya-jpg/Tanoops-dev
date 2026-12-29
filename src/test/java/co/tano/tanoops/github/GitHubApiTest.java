@@ -85,4 +85,78 @@ class GitHubApiTest {
                 "a missing repository is an error, not an empty file");
         assertThrows(IllegalArgumentException.class, () -> api.fileText("tano/demo", "../secrets"));
     }
+
+    // ---- Branch protection and the build check pull request ----
+
+    private static final String PROTECTION = "/repos/tano/demo/branches/main/protection";
+
+    @Test
+    void readsBranchProtection() throws Exception {
+        assertTrue(api.branchProtection("tano/demo", "main").isEmpty(), "404: not protected");
+        github.on(PROTECTION, 200, "{\"required_pull_request_reviews\":{\"required_approving_review_count\":2}}");
+        assertEquals(2, api.branchProtection("tano/demo", "main").orElseThrow().requiredReviews());
+    }
+
+    @Test
+    void protectsWithRequiredReviews() throws Exception {
+        github.on(PROTECTION, 200, "{}");
+        api.protectBranch("tano/demo", "main", 1);
+        FakeGitHub.Request put = github.requestsTo(PROTECTION).getFirst();
+        assertEquals("PUT", put.method());
+        JsonNode body = new ObjectMapper().readTree(put.body());
+        assertEquals(1, body.path("required_pull_request_reviews").path("required_approving_review_count").asInt());
+        assertTrue(body.path("restrictions").isNull());
+        assertTrue(body.has("required_status_checks"), "GitHub requires the field, even if null");
+    }
+
+    @Test
+    void protectionOnAFreePrivateRepositoryIsExplained() throws Exception {
+        github.on(PROTECTION, 403, "{\"message\":\"Upgrade to GitHub Pro\"}");
+        GitHubException e = assertThrows(GitHubException.class, () -> api.protectBranch("tano/demo", "main", 1));
+        assertTrue(e.getMessage().contains("paid GitHub plan"), e.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> api.protectBranch("tano/demo", "main;rm", 1));
+    }
+
+    @Test
+    void opensAPullRequestAddingOneFile() throws Exception {
+        String file = "/repos/tano/demo/contents/.github/workflows/build.yml";
+        github.on("/repos/tano/demo/git/ref/heads/main", 200, "{\"object\":{\"sha\":\"abc123\"}}")
+                .on("/repos/tano/demo/git/refs", 201, "{}")
+                .on(file, 404, "{}").on(file, 201, "{}")
+                .on("/repos/tano/demo/pulls", 201, "{\"html_url\":\"https://github.com/tano/demo/pull/7\"}");
+        String url = api.openPullRequestAddingFile("tano/demo", "main", "tanoops/check", ".github/workflows/build.yml",
+                "name: Build\n", "Add a build check", "Why");
+        assertEquals("https://github.com/tano/demo/pull/7", url);
+
+        JsonNode ref = new ObjectMapper().readTree(github.requestsTo("/repos/tano/demo/git/refs").getFirst().body());
+        assertEquals("refs/heads/tanoops/check", ref.path("ref").asText());
+        assertEquals("abc123", ref.path("sha").asText());
+        FakeGitHub.Request put = github.requestsTo(file).get(1);
+        assertEquals("PUT", put.method());
+        JsonNode content = new ObjectMapper().readTree(put.body());
+        assertEquals("name: Build\n", new String(java.util.Base64.getDecoder().decode(content.path("content").asText()),
+                java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("tanoops/check", content.path("branch").asText());
+        JsonNode pull = new ObjectMapper().readTree(github.requestsTo("/repos/tano/demo/pulls").getFirst().body());
+        assertEquals("main", pull.path("base").asText());
+        assertEquals("tanoops/check", pull.path("head").asText());
+    }
+
+    @Test
+    void aFileAlreadyThereIsNotAddedAgain() throws Exception {
+        github.on("/repos/tano/demo/contents/ci.yml", 200, "{}");
+        GitHubException e = assertThrows(GitHubException.class, () -> api.openPullRequestAddingFile("tano/demo",
+                "main", "tanoops/check", "ci.yml", "x", "t", "d"));
+        assertTrue(e.getMessage().contains("already has ci.yml"), e.getMessage());
+        assertTrue(github.requestsTo("/repos/tano/demo/git/refs").isEmpty());
+    }
+
+    @Test
+    void anOpenPullRequestFromAnEarlierTryIsReused() throws Exception {
+        github.on("/repos/tano/demo/git/ref/heads/main", 200, "{\"object\":{\"sha\":\"abc123\"}}")
+                .on("/repos/tano/demo/git/refs", 422, "{\"message\":\"Reference already exists\"}")
+                .on("/repos/tano/demo/pulls", 200, "[{\"html_url\":\"https://github.com/tano/demo/pull/3\"}]");
+        assertEquals("https://github.com/tano/demo/pull/3", api.openPullRequestAddingFile("tano/demo", "main",
+                "tanoops/check", "ci.yml", "x", "t", "d"));
+    }
 }

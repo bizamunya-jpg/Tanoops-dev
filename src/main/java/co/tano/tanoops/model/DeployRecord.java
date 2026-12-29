@@ -24,13 +24,15 @@ public record DeployRecord(Instant time, String environment, String commit, Resu
         /** Tracked files were edited on the server; deploys wait until that is undone. */
         PAUSED,
         /** Someone chose an earlier commit; it is live and the watcher waits for the next push. */
-        ROLLBACK
+        ROLLBACK,
+        /** The same commit started again with new values or settings, and is healthy. */
+        RESTARTED
     }
 
     private static final Pattern LOG_LINE = Pattern.compile(
-            "(\\S+) (test|staging|prod) RESULT (deployed|failed|paused|rollback) ([0-9a-f]{7,40}) ?(.*)");
+            "(\\S+) (test|staging|prod) RESULT (deployed|failed|paused|rollback|restarted) ([0-9a-f]{7,40}) ?(.*)");
     private static final Pattern OUTPUT_LINE = Pattern.compile(
-            "RESULT (deployed|failed|paused|rollback) ([0-9a-f]{7,40}) ?(.*)");
+            "RESULT (deployed|failed|paused|rollback|restarted) ([0-9a-f]{7,40}) ?(.*)");
 
     public DeployRecord {
         Objects.requireNonNull(time, "time");
@@ -45,9 +47,9 @@ public record DeployRecord(Instant time, String environment, String commit, Resu
         return commit.length() > 7 ? commit.substring(0, 7) : commit;
     }
 
-    /** The commit is live and healthy (a deploy or a chosen rollback). */
+    /** The commit is live and healthy (a deploy, a chosen rollback or a restart). */
     public boolean success() {
-        return result == Result.DEPLOYED || result == Result.ROLLBACK;
+        return result == Result.DEPLOYED || result == Result.ROLLBACK || result == Result.RESTARTED;
     }
 
     /** A result line from {@code deploy.log}; empty for every other line. */

@@ -2,18 +2,23 @@ package co.tano.tanoops.ssh;
 
 import co.tano.tanoops.deploy.Step;
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.SecureRandom;
 import java.util.EnumSet;
 import java.util.HexFormat;
+import java.util.Optional;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClient.Attributes;
 import org.apache.sshd.sftp.client.SftpClient.CloseableHandle;
 import org.apache.sshd.sftp.client.SftpClient.OpenMode;
 import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.apache.sshd.sftp.common.SftpConstants;
+import org.apache.sshd.sftp.common.SftpException;
 import org.apache.sshd.sftp.client.extensions.openssh.OpenSSHPosixRenameExtension;
 
 /**
- * Uploads files (e.g. .env) with mode 600, without putting contents in a command.
+ * Uploads files (e.g. .env) with mode 600, without putting contents in a command, and
+ * reads them back the same way ({@link #read}).
  *
  * <p>The content goes to a new temporary file next to the target. Its mode is set
  * <em>before</em> any byte is written, so the file is never readable by others, not even
@@ -57,6 +62,37 @@ public final class SftpUploader {
             if (actual != mode) {
                 throw new IOException("Uploaded " + remotePath + " but its mode is " + Integer.toOctalString(actual)
                         + ", not " + Integer.toOctalString(mode));
+            }
+        }
+    }
+
+    /**
+     * Reads a remote file over SFTP: its contents never pass through a command or the log.
+     *
+     * @return empty if the file does not exist
+     * @throws IOException if it is larger than {@code maxBytes}
+     */
+    public Optional<byte[]> read(SshConnection connection, String remotePath, int maxBytes) throws IOException {
+        checkPath(remotePath);
+        try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(connection.session())) {
+            Attributes attributes;
+            try {
+                attributes = sftp.stat(remotePath);
+            } catch (SftpException e) {
+                if (e.getStatus() == SftpConstants.SSH_FX_NO_SUCH_FILE) {
+                    return Optional.empty();
+                }
+                throw e;
+            }
+            if (attributes.getSize() > maxBytes) {
+                throw new IOException(remotePath + " is larger than " + maxBytes + " bytes; TanoOps will not read it.");
+            }
+            try (InputStream in = sftp.read(remotePath)) {
+                byte[] bytes = in.readNBytes(maxBytes + 1);
+                if (bytes.length > maxBytes) {
+                    throw new IOException(remotePath + " is larger than " + maxBytes + " bytes; TanoOps will not read it.");
+                }
+                return Optional.of(bytes);
             }
         }
     }

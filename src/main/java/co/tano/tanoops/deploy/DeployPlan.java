@@ -125,6 +125,11 @@ public final class DeployPlan {
         return deployCommand("Build, start and health-check " + env.name(), env.name(), force ? " --force" : "");
     }
 
+    /** Builds and starts the checked-out commit again (new .env values or settings), then health-checks it. */
+    public static Step.Command restart(Environment env) {
+        return deployCommand("Restart " + env.name() + " and check its health", env.name(), " --restart");
+    }
+
     static Step.Command deployCommand(String label, String envName, String options) {
         return new Step.Command(label, "sudo -n -u deploy -H " + DEPLOY_SCRIPT + " " + Shell.quote(envName) + options,
                 true);

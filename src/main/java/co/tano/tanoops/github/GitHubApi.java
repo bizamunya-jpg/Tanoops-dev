@@ -7,14 +7,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Minimal REST client: who am I, deploy keys; later .env.example, branches, branch protection, pull requests.
+ * Minimal REST client: who am I, deploy keys, .env.example, branch protection, and a pull
+ * request that adds one file.
  */
 public final class GitHubApi {
 
@@ -23,6 +26,7 @@ public final class GitHubApi {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern FILE_PATH = Pattern.compile("[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*");
     private static final Pattern REPO = Pattern.compile("[A-Za-z0-9-]+/[A-Za-z0-9._-]+");
+    private static final Pattern BRANCH = Pattern.compile("[A-Za-z0-9._][A-Za-z0-9._/-]*");
 
     /** The signed-in person. {@code name} may be empty. */
     public record User(long id, String login, String name) {
@@ -118,6 +122,99 @@ public final class GitHubApi {
         return Optional.of(response.body());
     }
 
+    /** A branch's protection: how many approving reviews a pull request needs (0: none). */
+    public record Protection(int requiredReviews) {
+    }
+
+    /** The branch's protection; empty if it has none. Needs admin rights on the repository. */
+    public Optional<Protection> branchProtection(String repo, String branch) throws IOException, InterruptedException {
+        String path = branchPath(repo, branch) + "/protection";
+        HttpResponse<String> response = send("GET", path, null);
+        if (response.statusCode() == 404) {
+            return Optional.empty();
+        }
+        check(response, "GET", path);
+        JsonNode body = JSON.readTree(response.body());
+        return Optional.of(new Protection(
+                body.path("required_pull_request_reviews").path("required_approving_review_count").asInt(0)));
+    }
+
+    /**
+     * Requires pull requests with {@code reviews} approving reviews before anything reaches
+     * {@code branch}. Replaces the branch's earlier protection settings.
+     */
+    public void protectBranch(String repo, String branch, int reviews) throws IOException, InterruptedException {
+        if (reviews < 1 || reviews > 6) {
+            throw new IllegalArgumentException("Reviews must be 1-6: " + reviews);
+        }
+        var body = JSON.createObjectNode();
+        body.putNull("required_status_checks");
+        body.put("enforce_admins", false);
+        body.putObject("required_pull_request_reviews")
+                .put("required_approving_review_count", reviews)
+                .put("dismiss_stale_reviews", true);
+        body.putNull("restrictions");
+        String path = branchPath(repo, branch) + "/protection";
+        HttpResponse<String> response = send("PUT", path, body.toString());
+        if (response.statusCode() == 403) {
+            throw new GitHubException(403, "GitHub refused to protect " + branch + " of " + repo + ". Protecting "
+                    + "branches of a private repository needs a paid GitHub plan (Pro, Team or Enterprise), and "
+                    + "you must be an admin of the repository.");
+        }
+        if (response.statusCode() == 404) {
+            throw new GitHubException(404, "Branch " + branch + " was not found in " + repo
+                    + ", or you are not an admin of the repository.");
+        }
+        check(response, "PUT", path);
+    }
+
+    /**
+     * Opens a pull request into {@code base} that adds one file on a new branch.
+     *
+     * @return the pull request's web address (an open one from an earlier attempt is reused)
+     * @throws GitHubException if {@code base} already has the file
+     */
+    public String openPullRequestAddingFile(String repo, String base, String newBranch, String path, String content,
+            String title, String description) throws IOException, InterruptedException {
+        branchPath(repo, newBranch);
+        if (!FILE_PATH.matcher(path).matches() || path.contains("..")) {
+            throw new IllegalArgumentException("Not a file path: " + path);
+        }
+        String r = repoPath(repo);
+        HttpResponse<String> existing = send("GET", r + "/contents/" + path + "?ref=" + base, null);
+        if (existing.statusCode() == 200) {
+            throw new GitHubException(409, repo + " already has " + path + " on " + base + ".");
+        }
+        String sha = get(branchRef(repo, base)).path("object").path("sha").asText("");
+        if (sha.isEmpty()) {
+            throw new GitHubException(200, "GitHub did not say which commit " + base + " is on.");
+        }
+
+        HttpResponse<String> created = send("POST", r + "/git/refs", JSON.createObjectNode()
+                .put("ref", "refs/heads/" + newBranch).put("sha", sha).toString());
+        if (created.statusCode() == 422) {
+            String owner = repo.substring(0, repo.indexOf('/'));
+            JsonNode open = get(r + "/pulls?state=open&head=" + owner + ":" + newBranch);
+            if (open.isArray() && !open.isEmpty()) {
+                return open.get(0).path("html_url").asText();
+            }
+            throw new GitHubException(422, "Branch " + newBranch + " already exists in " + repo
+                    + " without an open pull request. Delete that branch on GitHub and try again.");
+        }
+        check(created, "POST", r + "/git/refs");
+
+        String encoded = Base64.getEncoder().encodeToString(content.getBytes(
+                StandardCharsets.UTF_8));
+        HttpResponse<String> file = send("PUT", r + "/contents/" + path, JSON.createObjectNode()
+                .put("message", title).put("content", encoded).put("branch", newBranch).toString());
+        check(file, "PUT", r + "/contents/" + path);
+
+        HttpResponse<String> pull = send("POST", r + "/pulls", JSON.createObjectNode()
+                .put("title", title).put("head", newBranch).put("base", base).put("body", description).toString());
+        check(pull, "POST", r + "/pulls");
+        return JSON.readTree(pull.body()).path("html_url").asText();
+    }
+
     /** {@code <type> <base64>} without the comment. */
     static String keyOnly(String line) {
         String[] words = line.strip().split("\\s+");
@@ -132,6 +229,22 @@ public final class GitHubApi {
             throw new IllegalArgumentException("Not a repository name: " + repo);
         }
         return "repos/" + repo;
+    }
+
+    private static String branchPath(String repo, String branch) {
+        checkBranch(branch);
+        return repoPath(repo) + "/branches/" + branch;
+    }
+
+    private static String branchRef(String repo, String branch) {
+        checkBranch(branch);
+        return repoPath(repo) + "/git/ref/heads/" + branch;
+    }
+
+    private static void checkBranch(String branch) {
+        if (branch == null || !BRANCH.matcher(branch).matches() || branch.contains("..")) {
+            throw new IllegalArgumentException("Not a branch name: " + branch);
+        }
     }
 
     private JsonNode get(String path) throws IOException, InterruptedException {

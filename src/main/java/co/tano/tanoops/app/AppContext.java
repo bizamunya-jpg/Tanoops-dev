@@ -43,10 +43,12 @@ public final class AppContext implements AutoCloseable {
     private final MasterPassword masterPassword = MasterPassword.inUserHome();
     private final HostKeyStore hostKeys = HostKeyStore.inUserHome();
     private final SshService ssh = new SshService(hostKeys);
-    private final StepRunner steps = new StepRunner(new SftpUploader());
+    private final SftpUploader files = new SftpUploader();
+    private final StepRunner steps = new StepRunner(files);
     private final ServerService servers = new ServerService(ssh, hostKeys, steps, keys, () -> "tanoops-" + login());
     private final DeployService deploys = new DeployService(steps, this::registerDeployKey);
-    private final AppService apps = new AppService(LocalRegistry.inUserHome(), this::github);
+    private final AppService apps = new AppService(LocalRegistry.inUserHome(), this::github, servers::connectWithKey,
+            steps, files, deploys);
     private final SshPool sshPool;
     private final HealthService health;
     private final LogService logs;

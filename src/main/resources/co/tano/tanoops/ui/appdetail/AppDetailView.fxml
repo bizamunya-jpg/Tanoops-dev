@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.HBox?>
@@ -17,6 +18,8 @@
         <Pane HBox.hgrow="ALWAYS"/>
         <Button fx:id="refreshButton" text="Check now" onAction="#refresh"/>
         <Button text="Why is it down?" onAction="#diagnose"/>
+        <Button fx:id="protectButton" text="Protect production" onAction="#protectProduction"/>
+        <Button fx:id="ciButton" text="Add build check" onAction="#addCi"/>
     </HBox>
     <Label fx:id="subtitle" styleClass="muted"/>
     <Label fx:id="server" wrapText="true"/>
@@ -24,4 +27,14 @@
     <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="page-scroll">
         <HBox fx:id="environments" spacing="16"/>
     </ScrollPane>
+    <VBox fx:id="work" spacing="6" styleClass="health-report">
+        <HBox spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="workTitle" styleClass="section-title"/>
+            <Pane HBox.hgrow="ALWAYS"/>
+            <Button text="Hide" onAction="#hideWork"/>
+        </HBox>
+        <Label fx:id="workStatus" wrapText="true"/>
+        <Hyperlink fx:id="workLink"/>
+        <VBox fx:id="workLogBox"/>
+    </VBox>
 </VBox>

@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.util.List;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -26,11 +29,14 @@ public final class EnvironmentPanel {
     private final VBox containers = new VBox(2);
     private final VBox deploys = new VBox(2);
 
-    /**
-     * @param onLogs opens this environment's logs
-     * @param onDiagnose diagnoses this environment
-     */
-    public EnvironmentPanel(Environment env, Runnable onLogs, Runnable onDiagnose) {
+    /** What the panel's buttons do. */
+    public record Actions(Runnable logs, Runnable diagnose, Runnable editValues, Runnable rollback,
+            Runnable redeploy, Runnable settings, Runnable https) {
+    }
+
+    private final MenuButton change = new MenuButton("Change");
+
+    public EnvironmentPanel(Environment env, Actions actions) {
         this.env = env;
         Label title = new Label(Format.envName(env.name()));
         title.getStyleClass().add("card-title");
@@ -52,13 +58,20 @@ public final class EnvironmentPanel {
         deploys.getChildren().add(muted("Loading…"));
 
         Button logs = new Button("Logs");
-        logs.setOnAction(e -> onLogs.run());
+        logs.setOnAction(e -> actions.logs().run());
         Button diagnose = new Button("Why is it down?");
-        diagnose.setOnAction(e -> onDiagnose.run());
-        HBox actions = new HBox(8, logs, diagnose);
+        diagnose.setOnAction(e -> actions.diagnose().run());
+        change.getItems().addAll(
+                item("Edit values…", actions.editValues()),
+                item("Roll back…", actions.rollback()),
+                item("Deploy again", actions.redeploy()),
+                new SeparatorMenuItem(),
+                item("Change branch, domains or ports…", actions.settings()),
+                item("Set up HTTPS…", actions.https()));
+        HBox buttons = new HBox(8, logs, diagnose, change);
 
         root.getChildren().addAll(top, domains, branch, commit, state, containersTitle, containers, deploysTitle,
-                deploys, actions);
+                deploys, buttons);
         root.getStyleClass().add("app-card");
         root.setPrefWidth(320);
         root.setMinWidth(240);
@@ -127,8 +140,19 @@ public final class EnvironmentPanel {
         }
     }
 
+    /** While an operation runs, the others wait. */
+    public void setBusy(boolean busy) {
+        change.setDisable(busy);
+    }
+
     public void deploysFailed(String message) {
         deploys.getChildren().setAll(muted(message));
+    }
+
+    private static MenuItem item(String text, Runnable action) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(e -> action.run());
+        return item;
     }
 
     private static String code(int code) {

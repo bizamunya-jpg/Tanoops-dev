@@ -169,6 +169,11 @@ public final class DeployService {
         return runDeploy(connection, DeployPlan.deploy(env, true), env, log);
     }
 
+    /** Builds and starts the current commit again (after new values or settings) and health-checks it. */
+    public DeployRecord restart(SshConnection connection, Environment env, Consumer<String> log) throws IOException {
+        return runDeploy(connection, DeployPlan.restart(env), env, log);
+    }
+
     /**
      * Returns the environment to an earlier commit of its branch.
      *

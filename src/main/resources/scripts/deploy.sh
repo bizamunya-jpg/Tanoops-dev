@@ -2,6 +2,7 @@
 # Deploy one environment: pull, build, health-check, roll back on failure.
 #
 # Usage: deploy.sh <test|staging|prod> [--force] [--to <commit>]
+#        deploy.sh <test|staging|prod> --restart      same commit, new values or settings
 #        deploy.sh <test|staging|prod> --check        health check only
 #
 # Runs as the deploy user: by the watcher, or by TanoOps through sudo -u deploy.
@@ -11,13 +12,15 @@
 #   --force        deploy even if this commit failed before
 #   --to <commit>  deploy an earlier commit of the branch (rollback); the watcher then
 #                  leaves the environment alone until the next push
+#   --restart      build and start the commit that is checked out again, e.g. after its
+#                  .env or ports changed; nothing is fetched
 #
 # Exit codes: 0 deployed (with --check: healthy), 1 failed (the earlier version was
 # restored when there was one), 2 usage or configuration error, 3 paused because files
 # tracked by git were edited on the server, 4 skipped because this commit failed before.
 #
 # Lines in the deploy log: <UTC time> <env> <text>. Each deploy ends with one line
-#   <UTC time> <env> RESULT <deployed|failed|paused|rollback> <commit> <message>
+#   <UTC time> <env> RESULT <deployed|failed|paused|rollback|restarted> <commit> <message>
 # which is also printed (without time and env) for TanoOps to read.
 set -euo pipefail
 
@@ -28,7 +31,7 @@ HEALTH_SECONDS=${TANOOPS_HEALTH_SECONDS:-60}
 read -r -a COMPOSE <<< "${TANOOPS_COMPOSE:-docker compose}"
 
 usage() {
-    echo "Usage: deploy.sh <test|staging|prod> [--force] [--to <commit>] | --check" >&2
+    echo "Usage: deploy.sh <test|staging|prod> [--force] [--to <commit>] | --restart | --check" >&2
     exit 2
 }
 
@@ -39,17 +42,22 @@ case "$ENV_NAME" in
 esac
 
 FORCE=0
+RESTART=0
 CHECK_ONLY=0
 TO=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --force) FORCE=1; shift ;;
         --check) CHECK_ONLY=1; shift ;;
+        --restart) RESTART=1; shift ;;
         --to) [ $# -ge 2 ] || usage; TO=$2; shift 2 ;;
         *) usage ;;
     esac
 done
 re_commit='^[0-9a-f]{7,40}$'
+if [ "$RESTART" = 1 ] && { [ -n "$TO" ] || [ "$FORCE" = 1 ]; }; then
+    usage
+fi
 if [ -n "$TO" ] && ! [[ "$TO" =~ $re_commit ]]; then
     echo "Not a commit id: $TO" >&2
     exit 2
@@ -64,7 +72,7 @@ log() {
     printf '%s %s %s\n' "$(now)" "$ENV_NAME" "$*" >> "$LOG" 2>/dev/null || true
 }
 
-result() { # <deployed|failed|paused|rollback> <commit> <message>
+result() { # <deployed|failed|paused|rollback|restarted> <commit> <message>
     log "RESULT $1 $2 $3"
 }
 
@@ -185,6 +193,17 @@ switch_to() { git checkout --quiet -B "$BRANCH" "$1"; }
 short() { printf '%.7s' "$1"; }
 
 PREV=$(git rev-parse HEAD)
+
+# Same commit, new values or settings: build (from cache) and start again, then check.
+if [ "$RESTART" = 1 ]; then
+    log "Restarting $ENV_NAME at $(short "$PREV") with its current values and settings"
+    if run build && run start && healthy; then
+        result restarted "$PREV" "healthy"
+        exit 0
+    fi
+    result failed "$PREV" "not healthy after the restart; put back the earlier values or settings"
+    exit 1
+fi
 
 # 1. Never deploy over hand edits to tracked files (untracked files such as .env are fine).
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then

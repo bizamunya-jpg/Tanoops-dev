@@ -322,6 +322,36 @@ class DeployScriptTest {
     }
 
     @Test
+    void restartRunsTheSameCommitAgainWithoutFetching() throws Exception {
+        String running = head();
+        push("200", "not deployed yet");
+        Result r = deploy("--restart");
+        assertEquals(0, r.exit(), r.output());
+        assertEquals(running, head(), "a restart never pulls");
+        assertEquals(List.of("-p demo-test build", "-p demo-test up -d --remove-orphans"), composeCalls());
+        DeployRecord last = records().getLast();
+        assertEquals(DeployRecord.Result.RESTARTED, last.result());
+        assertEquals(running, last.commit());
+        assertTrue(last.success());
+    }
+
+    @Test
+    void unhealthyAfterARestartIsReported() throws Exception {
+        Files.writeString(checkout.resolve("status"), "500\n");
+        Result r = deploy("--restart");
+        assertEquals(1, r.exit(), r.output());
+        DeployRecord last = records().getLast();
+        assertEquals(DeployRecord.Result.FAILED, last.result());
+        assertTrue(last.message().contains("put back the earlier values"), last.message());
+    }
+
+    @Test
+    void restartCannotBeCombinedWithOtherOptions() throws Exception {
+        assertEquals(2, deploy("--restart", "--force").exit());
+        assertEquals(2, deploy("--restart", "--to", head()).exit());
+    }
+
+    @Test
     void checkOnlyReportsHealth() throws Exception {
         assertEquals(0, deploy("--check").exit());
         Files.writeString(checkout.resolve("status"), "503\n");

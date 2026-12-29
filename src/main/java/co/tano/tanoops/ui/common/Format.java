@@ -97,6 +97,7 @@ public final class Format {
             case FAILED -> "failed";
             case PAUSED -> "paused";
             case ROLLBACK -> "rolled back";
+            case RESTARTED -> "restarted";
         };
         return word + " " + ago(r.time(), now);
     }
