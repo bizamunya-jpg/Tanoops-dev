@@ -6,6 +6,9 @@
 <!-- Wizard page: Install and start the branch watcher. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.WatcherPageController"
-      styleClass="screen" spacing="12">
-    <Label text="WatcherPage" styleClass="screen-title"/>
+      spacing="12" maxWidth="700" styleClass="page">
+    <Label wrapText="true"
+           text="The watcher runs on the server as the deploy account. Once a minute it asks GitHub whether a branch moved, and deploys that environment: build at low priority, health check, then live, or back to the previous version."/>
+    <Label fx:id="result" styleClass="section-title" wrapText="true"/>
+    <VBox fx:id="branches" spacing="4"/>
 </VBox>

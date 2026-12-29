@@ -1,11 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Wizard page: GitHub repository and health path. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.AppPageController"
-      styleClass="screen" spacing="12">
-    <Label text="AppPage" styleClass="screen-title"/>
+      spacing="14" maxWidth="680" styleClass="page">
+    <Label text="Which repository is this app? Its code needs a docker-compose.yml that publishes the frontend on 127.0.0.1 at FRONTEND_PORT and the backend at BACKEND_PORT (TanoOps puts both in .env)."
+           wrapText="true"/>
+    <GridPane hgap="12" vgap="10">
+        <columnConstraints>
+            <ColumnConstraints minWidth="130"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="GitHub repository" GridPane.rowIndex="0"/>
+        <TextField fx:id="repoField" promptText="owner/name or a github.com link"
+                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+        <Label text="App name" GridPane.rowIndex="1"/>
+        <TextField fx:id="nameField" promptText="my-app" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+        <Label text="Health path" GridPane.rowIndex="2"/>
+        <TextField fx:id="healthField" text="/health" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+    </GridPane>
+    <Label styleClass="muted" wrapText="true"
+           text="The app name is used for folders, containers and nginx files on the server. The health path is a backend URL that answers 2xx when the app works; a deploy only goes live if it does."/>
 </VBox>

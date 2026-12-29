@@ -6,6 +6,8 @@
 <!-- Wizard page: The app is set up and appears on the dashboard. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.DonePageController"
-      styleClass="screen" spacing="12">
-    <Label text="DonePage" styleClass="screen-title"/>
+      spacing="12" maxWidth="700" styleClass="page">
+    <Label fx:id="headline" styleClass="screen-title" wrapText="true"/>
+    <VBox fx:id="links" spacing="6"/>
+    <Label fx:id="saved" styleClass="muted" wrapText="true"/>
 </VBox>

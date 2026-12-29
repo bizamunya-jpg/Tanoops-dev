@@ -24,7 +24,7 @@ final class FakeGitHub implements AutoCloseable {
     record Response(int status, String body) {
     }
 
-    record Request(String method, String path, Map<String, String> form, String authorization) {
+    record Request(String method, String path, Map<String, String> form, String authorization, String body) {
     }
 
     private final HttpServer server;
@@ -54,7 +54,7 @@ final class FakeGitHub implements AutoCloseable {
         String path = exchange.getRequestURI().getPath();
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         requests.add(new Request(exchange.getRequestMethod(), path, parseForm(body),
-                exchange.getRequestHeaders().getFirst("Authorization")));
+                exchange.getRequestHeaders().getFirst("Authorization"), body));
         Deque<Response> queue = responses.get(path);
         Response response = queue == null || queue.isEmpty() ? new Response(404, "{\"message\":\"Not Found\"}")
                 : queue.size() == 1 ? queue.peek() : queue.poll();

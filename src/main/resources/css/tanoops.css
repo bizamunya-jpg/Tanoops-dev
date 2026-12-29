@@ -61,3 +61,126 @@
     -fx-max-width: 18;
     -fx-max-height: 18;
 }
+
+.mono {
+    -fx-font-family: "Menlo", "Consolas", monospace;
+}
+
+/* Wizard */
+.wizard-side {
+    -fx-background-color: #f4f6f8;
+    -fx-border-color: transparent #d8dee4 transparent transparent;
+    -fx-padding: 24 20;
+    -fx-min-width: 170;
+}
+
+.brand-small {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 10 0;
+}
+
+.wizard-step {
+    -fx-font-size: 13px;
+}
+
+.step-todo, .step-skipped {
+    -fx-text-fill: #8a929c;
+}
+
+.step-current {
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f6feb;
+}
+
+.step-done {
+    -fx-text-fill: #1a7f37;
+}
+
+.step-failed {
+    -fx-font-weight: bold;
+    -fx-text-fill: #b42318;
+}
+
+/* Transparent background only: -fx-background must stay opaque, Modena derives text colours from it. */
+.page-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.page-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.page {
+    -fx-padding: 4 4 4 0;
+}
+
+.check-symbol {
+    -fx-font-weight: bold;
+    -fx-min-width: 18;
+}
+
+.check-ok { -fx-text-fill: #1a7f37; }
+.check-install { -fx-text-fill: #1f6feb; }
+.check-warn { -fx-text-fill: #9a6700; }
+.check-fail { -fx-text-fill: #b42318; }
+.check-running { -fx-text-fill: #1f6feb; }
+.check-todo { -fx-text-fill: #8a929c; }
+
+.notice {
+    -fx-background-color: #fff8e1;
+    -fx-border-color: #e6c35c;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 12;
+}
+
+.tab-content {
+    -fx-padding: 12 4;
+}
+
+.log-area {
+    -fx-font-family: "Menlo", "Consolas", monospace;
+    -fx-font-size: 11px;
+}
+
+/* Dashboard */
+.app-card {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 8;
+    -fx-padding: 16;
+}
+
+.card-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.badge {
+    -fx-font-weight: bold;
+}
+
+.health-report {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 8;
+    -fx-padding: 12 16;
+}
+
+/* Diagnosis */
+.ok-box {
+    -fx-background-color: #eef8f0;
+    -fx-border-color: #8fd19e;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 12;
+}
+
+.finding {
+    -fx-padding: 4 0;
+}

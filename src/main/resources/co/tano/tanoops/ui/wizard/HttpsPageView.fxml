@@ -1,11 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Wizard page: certbot certificates for every domain. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.HttpsPageController"
-      styleClass="screen" spacing="12">
-    <Label text="HttpsPage" styleClass="screen-title"/>
+      spacing="12" maxWidth="760" styleClass="page">
+    <Label fx:id="intro" wrapText="true"/>
+    <VBox fx:id="rows" spacing="6"/>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Label text="Email for expiry notices (optional)"/>
+        <TextField fx:id="emailField" promptText="ops@example.com" prefColumnCount="22"/>
+    </HBox>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Button fx:id="dnsButton" text="Check DNS again" onAction="#checkDns"/>
+        <Button fx:id="httpsButton" text="Get certificates" styleClass="primary" onAction="#getCertificates"/>
+    </HBox>
+    <Label styleClass="muted" wrapText="true"
+           text="Let's Encrypt can only issue a certificate for a domain that already points at this server. certbot renews the certificates by itself. You can also skip this and add HTTPS later."/>
 </VBox>

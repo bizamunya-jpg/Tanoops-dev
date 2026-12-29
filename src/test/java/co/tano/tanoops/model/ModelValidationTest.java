@@ -105,4 +105,20 @@ class ModelValidationTest {
     void refusesBadHealthPaths(String path) {
         assertThrows(IllegalArgumentException.class, () -> app("demo", path));
     }
+
+    // ---- Repositories ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"tano", "tano/", "/app", "tano/app.git", "tano/app/x", "tano/my app", "tano/$(id)", "-x y/z"})
+    void refusesBadRepositories(String repo) {
+        assertThrows(IllegalArgumentException.class, () -> new AppConfig("demo", repo, "/health", List.of()));
+    }
+
+    @Test
+    void refusesAnEnvironmentListedTwice() {
+        Environment a = env("main", "test.example.com");
+        Environment b = new Environment("test", "dev", "x.example.com", "api.x.example.com", new Ports(3300, 8300));
+        assertThrows(IllegalArgumentException.class, () -> new AppConfig("demo", "tano/demo", "/", List.of(a, b)));
+        assertEquals("git@github.com:tano/demo-app.git", app("demo", "/").sshUrl());
+    }
 }

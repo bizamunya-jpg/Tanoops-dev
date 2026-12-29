@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Wizard page: One .env form per environment, built from .env.example. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.ValuesPageController"
-      styleClass="screen" spacing="12">
-    <Label text="ValuesPage" styleClass="screen-title"/>
+      spacing="12" styleClass="page">
+    <Label wrapText="true"
+           text="Values for each environment's .env. They go straight to the server (mode 600) and are never saved on this laptop or shown in logs."/>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Label fx:id="sourceLabel" styleClass="muted" wrapText="true"/>
+        <Button fx:id="loadButton" text="Load .env.example from GitHub" onAction="#loadFromGitHub"/>
+        <Hyperlink fx:id="pasteLink" text="Paste .env.example" onAction="#togglePaste"/>
+    </HBox>
+    <VBox fx:id="pastePane" spacing="8">
+        <TextArea fx:id="pasteArea" prefRowCount="6" promptText="DATABASE_URL=&#10;SECRET_KEY=" styleClass="mono"/>
+        <Button text="Use these variables" onAction="#usePasted"/>
+    </VBox>
+    <TabPane fx:id="tabs" tabClosingPolicy="UNAVAILABLE"/>
 </VBox>

@@ -6,6 +6,10 @@
 <!-- Wizard page: Read-only server check results. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.CheckPageController"
-      styleClass="screen" spacing="12">
-    <Label text="CheckPage" styleClass="screen-title"/>
+      spacing="12" maxWidth="720" styleClass="page">
+    <Label text="A read-only look at the server. Nothing is changed yet." wrapText="true" styleClass="muted"/>
+    <Label fx:id="summary" styleClass="section-title" wrapText="true"/>
+    <VBox fx:id="items" spacing="6"/>
+    <Label styleClass="muted" wrapText="true"
+           text="✓ ready   + will be installed   ! worth knowing   ✗ must be fixed first"/>
 </VBox>

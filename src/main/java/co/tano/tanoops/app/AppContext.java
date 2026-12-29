@@ -4,7 +4,12 @@ import co.tano.tanoops.github.GitHubApi;
 import co.tano.tanoops.github.GitHubAuth;
 import co.tano.tanoops.security.Keychain;
 import co.tano.tanoops.security.MasterPassword;
+import co.tano.tanoops.service.AppService;
 import co.tano.tanoops.service.BackgroundExecutor;
+import co.tano.tanoops.service.DeployService;
+import co.tano.tanoops.service.DiagnosisService;
+import co.tano.tanoops.service.HealthService;
+import co.tano.tanoops.service.LogService;
 import co.tano.tanoops.service.ServerService;
 import co.tano.tanoops.service.SignInService;
 import co.tano.tanoops.ssh.HostKeyStore;
@@ -13,6 +18,7 @@ import co.tano.tanoops.ssh.SshPool;
 import co.tano.tanoops.ssh.SftpUploader;
 import co.tano.tanoops.ssh.SshService;
 import co.tano.tanoops.ssh.StepRunner;
+import co.tano.tanoops.store.LocalRegistry;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -39,7 +45,12 @@ public final class AppContext implements AutoCloseable {
     private final SshService ssh = new SshService(hostKeys);
     private final StepRunner steps = new StepRunner(new SftpUploader());
     private final ServerService servers = new ServerService(ssh, hostKeys, steps, keys, () -> "tanoops-" + login());
+    private final DeployService deploys = new DeployService(steps, this::registerDeployKey);
+    private final AppService apps = new AppService(LocalRegistry.inUserHome(), this::github);
     private final SshPool sshPool;
+    private final HealthService health;
+    private final LogService logs;
+    private final DiagnosisService diagnosis;
     private final SignInService signIn;
     private volatile SignInService.Account account;
 
@@ -54,6 +65,10 @@ public final class AppContext implements AutoCloseable {
                 throw new IOException(e.getMessage(), e);
             }
         });
+        this.health = new HealthService(HealthService.Connections.of(sshPool), steps);
+        this.logs = new LogService(servers::connectWithKey, steps);
+        this.diagnosis = new DiagnosisService(DiagnosisService.Resolver.SYSTEM, DiagnosisService.Probe.SYSTEM,
+                servers::connectWithKey, steps);
     }
 
     public BackgroundExecutor executor() {
@@ -77,8 +92,21 @@ public final class AppContext implements AutoCloseable {
         return ssh;
     }
 
+    /** Servers whose fingerprint the user confirmed ({@code ~/.tanoops/known_hosts}). */
+    public HostKeyStore hostKeys() {
+        return hostKeys;
+    }
+
     public ServerService servers() {
         return servers;
+    }
+
+    public AppService apps() {
+        return apps;
+    }
+
+    public DeployService deploys() {
+        return deploys;
     }
 
     public StepRunner steps() {
@@ -98,11 +126,38 @@ public final class AppContext implements AutoCloseable {
         this.account = account;
     }
 
+    /** The GitHub login, or "user" before sign-in (used in key comments). */
     private String login() {
         return account == null ? "user" : account.user().login();
     }
 
-    // TODO add DeployService, AppService, HealthService, LogService, DiagnosisService
+    /** The GitHub API with the saved sign-in; empty when not signed in. */
+    private Optional<GitHubApi> github() throws IOException {
+        try {
+            return keychain.read(Keychain.GITHUB_TOKEN).map(token -> new GitHubApi(http, token));
+        } catch (Keychain.KeychainException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    /** Adds the server's key to the repository with the saved GitHub sign-in. */
+    private boolean registerDeployKey(String repo, String title, String key) throws IOException, InterruptedException {
+        GitHubApi api = github().orElseThrow(DeployService.NotSignedInException::new);
+        return api.addDeployKey(repo, title, key);
+    }
+
+    /** Server and environment status (dashboard, app detail, health check on sign-in). */
+    public HealthService health() {
+        return health;
+    }
+
+    public LogService logs() {
+        return logs;
+    }
+
+    public DiagnosisService diagnosis() {
+        return diagnosis;
+    }
 
     @Override
     public void close() {

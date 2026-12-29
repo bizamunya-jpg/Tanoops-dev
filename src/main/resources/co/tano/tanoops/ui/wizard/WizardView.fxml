@@ -1,11 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- New-app wizard shell: Back/Next, step status, Retry, live log. -->
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="co.tano.tanoops.ui.wizard.WizardController"
-      styleClass="screen" spacing="12">
-    <Label text="Wizard" styleClass="screen-title"/>
-</VBox>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="co.tano.tanoops.ui.wizard.WizardController"
+            styleClass="wizard">
+
+    <left>
+        <VBox styleClass="wizard-side" spacing="6">
+            <Label text="New app" styleClass="brand-small"/>
+            <VBox fx:id="stepList" spacing="6"/>
+        </VBox>
+    </left>
+
+    <center>
+        <VBox styleClass="screen" spacing="12">
+            <Label fx:id="pageTitle" styleClass="screen-title"/>
+            <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+                <StackPane fx:id="pageHolder" alignment="TOP_LEFT"/>
+            </ScrollPane>
+            <HBox fx:id="busyBox" spacing="10" alignment="CENTER_LEFT">
+                <ProgressIndicator styleClass="small-spinner"/>
+                <Label fx:id="busyLabel"/>
+            </HBox>
+            <Label fx:id="statusLabel" styleClass="muted" wrapText="true"/>
+            <Label fx:id="errorLabel" styleClass="error" wrapText="true"/>
+            <TitledPane fx:id="logPane" text="Server log" expanded="false" animated="false"
+                        styleClass="log-pane"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button text="Cancel" cancelButton="true" onAction="#cancel"/>
+                <Button text="Copy log" onAction="#copyLog"/>
+                <Pane HBox.hgrow="ALWAYS"/>
+                <Button fx:id="backButton" text="Back" onAction="#back"/>
+                <Button fx:id="retryButton" text="Retry" onAction="#retry"/>
+                <Button fx:id="nextButton" text="Next" defaultButton="true" styleClass="primary" onAction="#next"/>
+            </HBox>
+        </VBox>
+    </center>
+</BorderPane>

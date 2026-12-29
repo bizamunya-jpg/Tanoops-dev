@@ -1,11 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Step-by-step 'why is it down?' findings and suggested fix. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.diagnosis.DiagnosisController"
       styleClass="screen" spacing="12">
-    <Label text="Diagnosis" styleClass="screen-title"/>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Button text="‹ Back" onAction="#back"/>
+        <Label fx:id="title" styleClass="screen-title"/>
+        <Pane HBox.hgrow="ALWAYS"/>
+        <Button fx:id="againButton" text="Check again" onAction="#run"/>
+        <Button fx:id="copyButton" text="Copy findings" onAction="#copy"/>
+    </HBox>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <ProgressIndicator fx:id="spinner" styleClass="small-spinner"/>
+        <Label fx:id="status" styleClass="muted" wrapText="true"/>
+    </HBox>
+    <VBox fx:id="cause" spacing="6" styleClass="notice">
+        <Label fx:id="causeText" styleClass="section-title" wrapText="true"/>
+        <Label fx:id="causeFix" wrapText="true"/>
+    </VBox>
+    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+        <VBox fx:id="findings" spacing="10" styleClass="page"/>
+    </ScrollPane>
 </VBox>

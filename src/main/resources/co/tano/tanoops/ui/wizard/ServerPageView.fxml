@@ -1,11 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Wizard page: Enter the VPS IP and root password; confirm its fingerprint. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.ServerPageController"
-      styleClass="screen" spacing="12">
-    <Label text="ServerPage" styleClass="screen-title"/>
+      spacing="14" maxWidth="640" styleClass="page">
+    <Label text="The new GoDaddy VPS for this app: Ubuntu 22.04 or 24.04, with nothing else on it."
+           wrapText="true"/>
+    <GridPane hgap="12" vgap="10">
+        <columnConstraints>
+            <ColumnConstraints minWidth="130"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+        <Label text="IP address or name" GridPane.rowIndex="0"/>
+        <TextField fx:id="hostField" promptText="203.0.113.10" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+        <Label text="SSH port" GridPane.rowIndex="1"/>
+        <TextField fx:id="portField" text="22" maxWidth="90" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+        <Label fx:id="passwordLabel" text="Root password" GridPane.rowIndex="2"/>
+        <PasswordField fx:id="passwordField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+    </GridPane>
+    <Label fx:id="passwordHelp" styleClass="muted" wrapText="true"
+           text="Used once to install your key and prepare the server, then password login is turned off. TanoOps never saves it."/>
+    <CheckBox fx:id="preparedBox" text="This server was already prepared by TanoOps (log in with my key)"/>
 </VBox>

@@ -14,7 +14,8 @@ import javafx.stage.Stage;
  * Switches between screens.
  *
  * <p>A controller with a {@code (AppContext, Navigator)} constructor gets both; others are
- * created with their no-argument constructor.
+ * created with their no-argument constructor. A controller that shows one thing (an app,
+ * an environment) implements {@link Opens} and gets it from {@link #show(Screen, Object)}.
  */
 public final class Navigator {
 
@@ -34,6 +35,11 @@ public final class Navigator {
         }
     }
 
+    /** A screen that needs to be told what to show; called once, after {@code initialize}. */
+    public interface Opens<T> {
+        void open(T target);
+    }
+
     private static final String UI_ROOT = "/co/tano/tanoops/ui/";
 
     private final Stage stage;
@@ -45,10 +51,19 @@ public final class Navigator {
     }
 
     public void show(Screen screen) {
+        show(screen, null);
+    }
+
+    /** Shows {@code screen}; if its controller {@link Opens} something, hands it {@code target}. */
+    @SuppressWarnings("unchecked")
+    public void show(Screen screen, Object target) {
         try {
             FXMLLoader loader = new FXMLLoader(Navigator.class.getResource(UI_ROOT + screen.fxml));
             loader.setControllerFactory(this::createController);
             Parent root = loader.load();
+            if (target != null && loader.getController() instanceof Opens<?> opens) {
+                ((Opens<Object>) opens).open(target);
+            }
             Scene scene = stage.getScene();
             if (scene == null) {
                 scene = new Scene(root, 1100, 720);

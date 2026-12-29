@@ -5,10 +5,13 @@ Wants=network-online.target
 
 [Service]
 User=deploy
+Group=deploy
 ExecStart=/opt/tanoops/tanoops-watcher.sh
 Restart=always
 RestartSec=10
+# Builds run at low CPU and disk priority so the running apps stay responsive.
 Nice=10
+CPUWeight=20
 IOSchedulingClass=idle
 
 [Install]

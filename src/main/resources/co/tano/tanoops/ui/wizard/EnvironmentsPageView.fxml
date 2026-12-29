@@ -1,11 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
 <!-- Wizard page: Branch, domains and ports for test, staging and production. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.wizard.EnvironmentsPageController"
-      styleClass="screen" spacing="12">
-    <Label text="EnvironmentsPage" styleClass="screen-title"/>
+      spacing="14" styleClass="page">
+    <Label text="Each environment follows one branch: a push to it deploys there within about a minute."
+           wrapText="true"/>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Label text="Main domain"/>
+        <TextField fx:id="baseDomainField" promptText="myapp.co.zw" prefColumnCount="22"/>
+        <Label text="fills in the domains below" styleClass="muted"/>
+    </HBox>
+    <GridPane fx:id="grid" hgap="12" vgap="8" styleClass="env-grid"/>
+    <Label styleClass="muted" wrapText="true"
+           text="Ports are on 127.0.0.1 only; nginx forwards the domains to them. Each port can be used once on the server. Point every domain at the server (DNS A record) before the HTTPS step."/>
 </VBox>

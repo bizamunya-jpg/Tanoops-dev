@@ -53,6 +53,14 @@ public final class TestSshServer implements AutoCloseable {
 
     private static final AttributeKey<String> AUTH = new AttributeKey<>();
 
+    /** Answers any other command: returns the exit code, or null for "unknown command" (127). */
+    @FunctionalInterface
+    public interface CommandHandler {
+        Integer run(String command, PrintStream out) throws IOException;
+    }
+
+    private volatile CommandHandler otherCommands = (command, out) -> null;
+
     /** Plays the part of bash for {@code bash -s}: prints output and returns the exit code. */
     @FunctionalInterface
     public interface ScriptHandler {
@@ -106,6 +114,10 @@ public final class TestSshServer implements AutoCloseable {
 
     public List<String> execLog() {
         return execLog;
+    }
+
+    public void onCommand(CommandHandler handler) {
+        otherCommands = handler;
     }
 
     public void onScript(ScriptHandler handler) {
@@ -166,8 +178,15 @@ public final class TestSshServer implements AutoCloseable {
                     case "partial" -> print(out, "first\nno newline");
                     case "cat" -> getInputStream().transferTo(out);
                     default -> {
-                        print(getErrorStream(), "unknown command\n");
-                        exit = 127;
+                        PrintStream printer = new PrintStream(out, true, StandardCharsets.UTF_8);
+                        Integer handled = owner.otherCommands.run(getCommand(), printer);
+                        printer.flush();
+                        if (handled == null) {
+                            print(getErrorStream(), "unknown command\n");
+                            exit = 127;
+                        } else {
+                            exit = handled;
+                        }
                     }
                 }
             } catch (InterruptedException e) {
