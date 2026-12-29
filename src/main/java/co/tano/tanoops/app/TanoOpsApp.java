@@ -17,6 +17,11 @@ public final class TanoOpsApp extends Application {
 
     private AppContext context;
 
+    /** Whether TanoOps opens on the sign-in screen (which also asks for the master password). */
+    public static boolean signInEnabled() {
+        return SIGN_IN_ENABLED || Boolean.getBoolean("tanoops.signin");
+    }
+
     @Override
     public void start(Stage stage) {
         context = new AppContext(getHostServices());
@@ -30,8 +35,7 @@ public final class TanoOpsApp extends Application {
         }
         stage.setMinWidth(800);
         stage.setMinHeight(560);
-        boolean signIn = SIGN_IN_ENABLED || Boolean.getBoolean("tanoops.signin");
-        navigator.show(signIn ? Navigator.Screen.SIGN_IN : Navigator.Screen.DASHBOARD);
+        navigator.show(signInEnabled() ? Navigator.Screen.SIGN_IN : Navigator.Screen.DASHBOARD);
         stage.show();
     }
 

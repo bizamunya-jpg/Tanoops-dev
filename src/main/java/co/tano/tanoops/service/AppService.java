@@ -3,13 +3,17 @@ package co.tano.tanoops.service;
 import co.tano.tanoops.deploy.DeployPlan;
 import co.tano.tanoops.deploy.EnvFile;
 import co.tano.tanoops.deploy.EnvironmentUpdate;
+import co.tano.tanoops.deploy.ExistingApp;
 import co.tano.tanoops.deploy.Step;
+import co.tano.tanoops.deploy.TeamKeys;
 import co.tano.tanoops.github.CiWorkflow;
 import co.tano.tanoops.github.GitHubApi;
 import co.tano.tanoops.model.AppConfig;
 import co.tano.tanoops.model.DeployRecord;
 import co.tano.tanoops.model.Environment;
 import co.tano.tanoops.model.ServerInfo;
+import co.tano.tanoops.ssh.HostKeyException;
+import co.tano.tanoops.ssh.HostKeyStore;
 import co.tano.tanoops.ssh.SftpUploader;
 import co.tano.tanoops.ssh.SshConnection;
 import co.tano.tanoops.ssh.StepRunner;
@@ -22,13 +26,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.apache.sshd.common.SshException;
 
 /**
  * The list of apps and the operations on a running app: edit environment values, change
- * branch, domains or ports, roll back, deploy again, HTTPS, protect production, add CI.
+ * branch, domains or ports, roll back, deploy again, HTTPS, protect production, add CI,
+ * team access; and adding an app a teammate already set up.
  *
  * <p>Each operation touches one environment only. Values travel over SFTP, never in
  * commands or logs, and are never saved on this computer. Methods block; run them on the
@@ -127,6 +134,15 @@ public final class AppService {
         LocalRegistry.Entry entry = new LocalRegistry.Entry(app, server, clock.instant().toString());
         registry.put(entry);
         return entry;
+    }
+
+    /**
+     * Removes the app from this computer only; the server and its environments are not touched.
+     *
+     * @return true if it was there
+     */
+    public boolean forget(String name) throws IOException {
+        return registry.remove(name);
     }
 
     /** Whether TanoOps can read from GitHub (signed in). */
@@ -296,6 +312,105 @@ public final class AppService {
                 CiWorkflow.PATH, CiWorkflow.yaml(app), CiWorkflow.TITLE, CiWorkflow.description(app));
     }
 
+    // ---- A teammate adds an app that is already set up ---------------------------
+
+    /** The server refused this person's key: someone who can log in must add it first (Team access). */
+    public static final class KeyNotAcceptedException extends IOException {
+        public KeyNotAcceptedException(String host) {
+            super(host + " did not accept your key. Copy your public key from Settings and ask the person who set "
+                    + "up the server to add it (app → Team access), then try again.");
+        }
+    }
+
+    /**
+     * Reads an app TanoOps set up on {@code server} (its {@code /etc/tanoops} configuration,
+     * no secrets) and remembers it on this computer. Logs in as root with this person's key.
+     *
+     * <p>A new server's fingerprint must be confirmed first: this throws
+     * {@link co.tano.tanoops.ssh.HostKeyException} with status UNKNOWN; trust it and try again.
+     *
+     * @param hostKeys where the confirmed fingerprint is kept (saved with the app)
+     * @throws KeyNotAcceptedException if the server does not accept this person's key
+     */
+    public LocalRegistry.Entry addExisting(ServerInfo server, HostKeyStore hostKeys) throws IOException {
+        AppConfig app;
+        try (SshConnection c = connectTo(server)) {
+            byte[] appConf = files.read(c, ExistingApp.APP_CONF, ExistingApp.MAX_CONF).orElseThrow(
+                    () -> new IOException("No TanoOps app was found on " + server.host() + " ("
+                            + ExistingApp.APP_CONF + " is missing). To set up a new server, use New app."));
+            Map<String, String> envs = new LinkedHashMap<>();
+            for (String name : Environment.NAMES) {
+                files.read(c, ExistingApp.envConf(name), ExistingApp.MAX_CONF)
+                        .ifPresent(bytes -> envs.put(name, new String(bytes, StandardCharsets.UTF_8)));
+            }
+            app = ExistingApp.read(new String(appConf, StandardCharsets.UTF_8), envs);
+        }
+        Optional<LocalRegistry.Entry> known = registry.find(app.name());
+        if (known.isPresent() && !sameServer(known.get().server(), server)) {
+            throw new IllegalArgumentException("An app called " + app.name() + " is already on this computer, on "
+                    + known.get().server().host() + ". TanoOps shows one app per name.");
+        }
+        String fingerprint = hostKeys.fingerprint(server.host(), server.port()).orElse(server.fingerprint());
+        LocalRegistry.Entry entry = new LocalRegistry.Entry(app,
+                new ServerInfo(server.host(), server.port(), fingerprint, true),
+                known.map(LocalRegistry.Entry::added).orElse(clock.instant().toString()));
+        registry.put(entry);
+        return entry;
+    }
+
+    // ---- Team access -----------------------------------------------------------------
+
+    /** The keys that can log in to the app's server as root (and deploy). */
+    public List<TeamKeys.Key> teamKeys(LocalRegistry.Entry entry) throws IOException {
+        List<String> lines = new ArrayList<>();
+        Step.Script list = TeamKeys.list();
+        try (SshConnection c = connect(entry)) {
+            require(runner.run(c, ServerService.ADMIN_USER, list, lines::add, STEP_TIMEOUT), list);
+        }
+        return TeamKeys.parse(lines);
+    }
+
+    /**
+     * Lets a teammate's key log in to the app's server as root and deploy. That reaches
+     * every environment, production included, so the app name must be typed to confirm.
+     */
+    public void addTeamKey(LocalRegistry.Entry entry, String keyLine, String typedName, Consumer<String> log)
+            throws IOException {
+        Step.Script add = TeamKeys.add(keyLine);
+        if (typedName == null || !typedName.strip().equals(entry.app().name())) {
+            throw new IllegalArgumentException("Type " + entry.app().name() + " to confirm: the key can change "
+                    + "production too.");
+        }
+        try (SshConnection c = connect(entry)) {
+            int exit = run(c, add, log);
+            if (exit == TeamKeys.EXIT_BAD_KEY) {
+                throw new IllegalArgumentException("The server refused the key as not a valid ed25519 public key.");
+            }
+            require(exit, add);
+        }
+    }
+
+    /**
+     * Removes a key from the server. Refuses this person's own key (they would lock
+     * themselves out) and the last key root has.
+     *
+     * @param ownKeyLine this person's public key line
+     */
+    public void removeTeamKey(LocalRegistry.Entry entry, TeamKeys.Key key, String ownKeyLine, Consumer<String> log)
+            throws IOException {
+        if (TeamKeys.sameKey(key.line(), ownKeyLine)) {
+            throw new IllegalArgumentException("That is your own key: removing it would lock you out of this server.");
+        }
+        Step.Script remove = TeamKeys.remove(key);
+        try (SshConnection c = connect(entry)) {
+            int exit = run(c, remove, log);
+            if (exit == TeamKeys.EXIT_LAST_KEY) {
+                throw new IOException("Refused: it is the only key the server accepts for root.");
+            }
+            require(exit, remove);
+        }
+    }
+
     // ---- Helpers -------------------------------------------------------------------
 
     private static String productionBranch(LocalRegistry.Entry entry) {
@@ -340,9 +455,37 @@ public final class AppService {
     }
 
     private SshConnection connect(LocalRegistry.Entry entry) throws IOException {
+        return connectTo(entry.server());
+    }
+
+    /** Connects; a refused key becomes {@link KeyNotAcceptedException}. */
+    private SshConnection connectTo(ServerInfo server) throws IOException {
         if (connector == null) {
             throw new IllegalStateException("AppService was created without server access");
         }
-        return connector.connect(entry.server());
+        try {
+            return connector.connect(server);
+        } catch (HostKeyException e) {
+            throw e;
+        } catch (IOException e) {
+            if (isAuthFailure(e)) {
+                throw new KeyNotAcceptedException(server.host());
+            }
+            throw e;
+        }
+    }
+
+    private static boolean isAuthFailure(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            String m = String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT);
+            if (t instanceof SshException && (m.contains("authentication") || m.contains("auth fail"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean sameServer(ServerInfo a, ServerInfo b) {
+        return a.host().equals(b.host()) && a.port() == b.port();
     }
 }

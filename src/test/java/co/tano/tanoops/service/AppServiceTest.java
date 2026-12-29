@@ -69,6 +69,7 @@ class AppServiceTest {
     private volatile String deployResult = "RESULT restarted " + SHA + " healthy";
     private volatile boolean hasCertificate;
     private volatile int portsExit;
+    private KeyPair key;
 
     @BeforeEach
     void start() throws Exception {
@@ -81,7 +82,7 @@ class AppServiceTest {
                 + "API_URL='https://api.test.demo.io'\n\n# Added by TanoOps\nAPP_NAME=demo\nFRONTEND_PORT=3200\n");
         Files.writeString(root.resolve("apps/demo/prod/.env"), PROD_ENV);
 
-        KeyPair key = new KeyService(Keychain.inMemory()).loadOrCreate("tanoops-alice");
+        key = new KeyService(Keychain.inMemory()).loadOrCreate("tanoops-alice");
         server = new TestSshServer(key, root);
         server.onScript((script, args, out) -> {
             ran.add("script " + args);
@@ -229,5 +230,119 @@ class AppServiceTest {
                 new Ports(3000, 8200));
         assertThrows(IllegalArgumentException.class, () -> service.changeSettings(entry, clash, log::add),
                 "3000 is production's port");
+    }
+
+    // ---- Add existing app ------------------------------------------------------------
+
+    private void serverConfiguration() throws IOException {
+        Path etc = root.resolve("etc/tanoops");
+        Files.writeString(etc.resolve("app.conf"), co.tano.tanoops.deploy.DeployPlan.appConfig(APP));
+        Files.writeString(etc.resolve("test.conf"), co.tano.tanoops.deploy.DeployPlan.envConfig(TEST));
+        Files.writeString(etc.resolve("prod.conf"), co.tano.tanoops.deploy.DeployPlan.envConfig(PROD));
+    }
+
+    /** A teammate's TanoOps: its own registry and known servers, the same server. */
+    private AppService teammate(LocalRegistry theirs, HostKeyStore theirKeys, KeyPair theirKey) {
+        SshService theirSsh = new SshService(theirKeys);
+        return new AppService(theirs, Optional::empty, s -> theirSsh.connect(s.host(), s.port(), "root", theirKey),
+                new StepRunner(new SftpUploader()), new SftpUploader(), null, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void aTeammateAddsTheAppAfterConfirmingTheFingerprint() throws Exception {
+        serverConfiguration();
+        LocalRegistry theirs = new LocalRegistry(dir.resolve("their-apps.json"));
+        HostKeyStore theirKeys = new HostKeyStore(dir.resolve("their_known_hosts"));
+        AppService service = teammate(theirs, theirKeys, key);
+        ServerInfo typed = new ServerInfo("localhost", server.port(), null, false);
+
+        co.tano.tanoops.ssh.HostKeyException unknown = assertThrows(co.tano.tanoops.ssh.HostKeyException.class,
+                () -> service.addExisting(typed, theirKeys));
+        assertEquals(HostKeyStore.Status.UNKNOWN, unknown.status());
+        assertTrue(theirs.list().isEmpty());
+
+        theirKeys.trust("localhost", server.port(), unknown.presentedFingerprint());
+        LocalRegistry.Entry added = service.addExisting(typed, theirKeys);
+        assertEquals(APP, added.app());
+        assertEquals(new ServerInfo("localhost", server.port(), unknown.presentedFingerprint(), true), added.server());
+        assertEquals(List.of(added), theirs.list());
+        assertTrue(ran.isEmpty(), "read over SFTP only, nothing run: " + ran);
+        assertFalse(Files.readString(dir.resolve("their-apps.json")).contains("prod-secret"));
+
+        // Adding it again refreshes it and keeps when it was first added.
+        Files.writeString(root.resolve("etc/tanoops/test.conf"),
+                co.tano.tanoops.deploy.DeployPlan.envConfig(TEST).replace("develop", "next"));
+        LocalRegistry.Entry again = service.addExisting(typed, theirKeys);
+        assertEquals("next", again.app().environment("test").orElseThrow().branch());
+        assertEquals(added.added(), again.added());
+    }
+
+    @Test
+    void aKeyTheServerDoesNotKnowIsExplained() throws Exception {
+        serverConfiguration();
+        HostKeyStore theirKeys = new HostKeyStore(dir.resolve("their_known_hosts"));
+        theirKeys.trust("localhost", server.port(), HostKeyStore.fingerprint(server.hostKey()));
+        KeyPair stranger = new KeyService(Keychain.inMemory()).loadOrCreate("tanoops-bob");
+        AppService service = teammate(new LocalRegistry(dir.resolve("their-apps.json")), theirKeys, stranger);
+        AppService.KeyNotAcceptedException e = assertThrows(AppService.KeyNotAcceptedException.class,
+                () -> service.addExisting(new ServerInfo("localhost", server.port(), null, false), theirKeys));
+        assertTrue(e.getMessage().contains("Team access"), e.getMessage());
+    }
+
+    @Test
+    void aServerWithoutTanoOpsOrWithAnAppOfTheSameNameIsRefused() throws Exception {
+        HostKeyStore theirKeys = new HostKeyStore(dir.resolve("their_known_hosts"));
+        theirKeys.trust("localhost", server.port(), HostKeyStore.fingerprint(server.hostKey()));
+        LocalRegistry theirs = new LocalRegistry(dir.resolve("their-apps.json"));
+        AppService service = teammate(theirs, theirKeys, key);
+        ServerInfo typed = new ServerInfo("localhost", server.port(), null, false);
+
+        IOException none = assertThrows(IOException.class, () -> service.addExisting(typed, theirKeys));
+        assertTrue(none.getMessage().contains("No TanoOps app"), none.getMessage());
+
+        serverConfiguration();
+        theirs.put(new LocalRegistry.Entry(APP, ServerInfo.of("10.0.0.9"), NOW.toString()));
+        IllegalArgumentException clash = assertThrows(IllegalArgumentException.class,
+                () -> service.addExisting(typed, theirKeys));
+        assertTrue(clash.getMessage().contains("10.0.0.9"), clash.getMessage());
+    }
+
+    // ---- Team access -----------------------------------------------------------------
+
+    @Test
+    void teamKeysAreListedAddedAndRemovedWithSafeguards() throws Exception {
+        String own = KeyService.authorizedKeysLine(key.getPublic(), "tanoops-alice");
+        String bob = KeyService.authorizedKeysLine(
+                new KeyService(Keychain.inMemory()).loadOrCreate("b").getPublic(), "tanoops-bob");
+        server.onScript((script, args, out) -> {
+            ran.add("script " + args);
+            if (args.equals(List.of("list"))) {
+                out.println("KEY " + own);
+                out.println("KEY " + bob);
+                return 0;
+            }
+            return args.get(0).equals("remove") && args.get(1).equals(bob) && portsExit != 0 ? 3 : 0;
+        });
+
+        List<co.tano.tanoops.deploy.TeamKeys.Key> keys = service.teamKeys(entry);
+        assertEquals(List.of("tanoops-alice", "tanoops-bob"),
+                keys.stream().map(co.tano.tanoops.deploy.TeamKeys.Key::comment).toList());
+
+        assertThrows(IllegalArgumentException.class, () -> service.addTeamKey(entry, bob, "dem", log::add));
+        assertThrows(IllegalArgumentException.class, () -> service.addTeamKey(entry, "not a key", "demo", log::add));
+        assertEquals(List.of("script [list]"), ran, "refused before connecting");
+        service.addTeamKey(entry, "  " + bob + "\n", " demo ", log::add);
+        assertEquals("script [add, " + bob + "]", ran.get(ran.size() - 1));
+
+        IllegalArgumentException self = assertThrows(IllegalArgumentException.class,
+                () -> service.removeTeamKey(entry, keys.get(0), own, log::add));
+        assertTrue(self.getMessage().contains("your own key"), self.getMessage());
+        service.removeTeamKey(entry, keys.get(1), own, log::add);
+        assertEquals("script [remove, " + bob + "]", ran.get(ran.size() - 1));
+
+        portsExit = 1; // the fake answers "last key"
+        IOException last = assertThrows(IOException.class,
+                () -> service.removeTeamKey(entry, keys.get(1), own, log::add));
+        assertTrue(last.getMessage().contains("only key"), last.getMessage());
     }
 }

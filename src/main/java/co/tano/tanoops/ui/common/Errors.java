@@ -2,6 +2,7 @@ package co.tano.tanoops.ui.common;
 
 import co.tano.tanoops.github.GitHubException;
 import co.tano.tanoops.security.Keychain.KeychainException;
+import co.tano.tanoops.service.AppService;
 import co.tano.tanoops.service.DeployService;
 import co.tano.tanoops.service.ServerService;
 import co.tano.tanoops.ssh.CommandTimeoutException;
@@ -31,6 +32,7 @@ public final class Errors {
         if (error instanceof ServerService.ServerNotSuitableException
                 || error instanceof DeployService.DeployFailedException
                 || error instanceof DeployService.DeployKeyNeededException
+                || error instanceof AppService.KeyNotAcceptedException
                 || error instanceof GitHubException
                 || error instanceof HostKeyException) {
             return error.getMessage();

@@ -1,11 +1,73 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- Account, public key, known servers, master password, log location. -->
+<!-- Account, public key, apps and known servers, master password, where files are. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="co.tano.tanoops.ui.settings.SettingsController"
       styleClass="screen" spacing="12">
-    <Label text="Settings" styleClass="screen-title"/>
+    <HBox spacing="12" alignment="CENTER_LEFT">
+        <Button text="‹ Apps" onAction="#back"/>
+        <Label text="Settings" styleClass="screen-title"/>
+    </HBox>
+    <Label fx:id="message" styleClass="muted" wrapText="true"/>
+    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="page-scroll">
+        <VBox spacing="22" maxWidth="760">
+
+            <VBox spacing="6">
+                <Label text="Account" styleClass="section-title"/>
+                <HBox spacing="12" alignment="CENTER_LEFT">
+                    <Label fx:id="accountText" wrapText="true"/>
+                    <Button fx:id="signOutButton" text="Sign out of GitHub" onAction="#signOut"/>
+                </HBox>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="Your public key" styleClass="section-title"/>
+                <Label styleClass="muted" wrapText="true"
+                       text="To work on an app someone else set up, give them this line; they add it under the app → Team access. Then use Add existing app. It is not a secret: the private half never leaves this computer's keychain."/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <TextField fx:id="keyLine" editable="false" styleClass="mono" HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="copyButton" text="Copy" onAction="#copyKey"/>
+                </HBox>
+                <Label fx:id="keyFingerprint" styleClass="muted, mono"/>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="Apps on this computer" styleClass="section-title"/>
+                <Label styleClass="muted" wrapText="true"
+                       text="Removing an app here only hides it in this TanoOps. The server and its environments keep running; add it again with Add existing app."/>
+                <VBox fx:id="appRows" spacing="4"/>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="Known servers" styleClass="section-title"/>
+                <Label styleClass="muted" wrapText="true"
+                       text="Fingerprints you confirmed. TanoOps refuses a server whose key changes. Forget a server only if its owner confirms it was reinstalled; the next connection asks you to confirm the new fingerprint."/>
+                <VBox fx:id="serverRows" spacing="4"/>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="Master password" styleClass="section-title"/>
+                <Label fx:id="masterText" wrapText="true"/>
+                <HBox spacing="8">
+                    <Button fx:id="masterSetButton" text="Set" onAction="#setMasterPassword"/>
+                    <Button fx:id="masterRemoveButton" text="Remove" onAction="#removeMasterPassword"/>
+                </HBox>
+            </VBox>
+
+            <VBox spacing="6">
+                <Label text="Files and logs" styleClass="section-title"/>
+                <Label fx:id="filesText" wrapText="true"/>
+                <HBox spacing="8">
+                    <Button text="Open folder" onAction="#openFolder"/>
+                </HBox>
+            </VBox>
+        </VBox>
+    </ScrollPane>
 </VBox>

@@ -9,7 +9,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.PublicKey;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +35,10 @@ public final class HostKeyStore {
         UNKNOWN,
         /** A different key was confirmed before: possible attack or reinstalled server. */
         CHANGED
+    }
+
+    /** A server whose fingerprint the user confirmed. */
+    public record Known(String host, int port, String fingerprint) {
     }
 
     private final Path file;
@@ -83,6 +89,20 @@ public final class HostKeyStore {
             fingerprints.put(id, fingerprint);
             save();
         }
+    }
+
+    /** Every server the user confirmed, in the order they were first trusted. */
+    public synchronized List<Known> list() {
+        List<Known> known = new ArrayList<>();
+        fingerprints.forEach((id, fp) -> {
+            int colon = id.lastIndexOf(':');
+            try {
+                known.add(new Known(id.substring(0, colon), Integer.parseInt(id.substring(colon + 1)), fp));
+            } catch (RuntimeException e) {
+                // A hand-edited line TanoOps cannot read; check() never matches it either.
+            }
+        });
+        return List.copyOf(known);
     }
 
     /** Removes a server's fingerprint, e.g. after its owner confirms it was reinstalled. */

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
+import java.util.List;
 import java.util.Optional;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
@@ -88,6 +89,22 @@ class HostKeyTest {
         String fresh = someOtherFingerprint();
         store.trust("example.com", 22, fresh);
         assertEquals(Optional.of(fresh), store.fingerprint("example.com", 22));
+    }
+
+    @Test
+    void listsTheConfirmedServersAndSurvivesARestart() throws GeneralSecurityException {
+        Path file = dir.resolve("known_hosts");
+        HostKeyStore store = new HostKeyStore(file);
+        String a = someOtherFingerprint();
+        String b = someOtherFingerprint();
+        store.trust("Example.com", 22, a);
+        store.trust("10.0.0.1", 2222, b);
+        List<HostKeyStore.Known> expected = List.of(new HostKeyStore.Known("example.com", 22, a),
+                new HostKeyStore.Known("10.0.0.1", 2222, b));
+        assertEquals(expected, store.list());
+        assertEquals(expected, new HostKeyStore(file).list());
+        store.forget("example.com", 22);
+        assertEquals(List.of(expected.get(1)), new HostKeyStore(file).list());
     }
 
     @Test

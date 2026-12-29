@@ -20,6 +20,7 @@
         <Button text="Why is it down?" onAction="#diagnose"/>
         <Button fx:id="protectButton" text="Protect production" onAction="#protectProduction"/>
         <Button fx:id="ciButton" text="Add build check" onAction="#addCi"/>
+        <Button fx:id="teamButton" text="Team access" onAction="#teamAccess"/>
     </HBox>
     <Label fx:id="subtitle" styleClass="muted"/>
     <Label fx:id="server" wrapText="true"/>

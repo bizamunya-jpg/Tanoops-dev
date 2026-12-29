@@ -40,6 +40,10 @@ public final class ServerService {
         }
     }
 
+    /** The user's public key: the line to give a lead, and its fingerprint. */
+    public record PublicKeyInfo(String line, String fingerprint) {
+    }
+
     private final SshService ssh;
     private final HostKeyStore hostKeys;
     private final StepRunner runner;
@@ -75,6 +79,13 @@ public final class ServerService {
     /** Logs in as root with the user's key (works once the server is prepared). */
     public SshConnection connectWithKey(ServerInfo server) throws IOException {
         return ssh.connect(server.host(), server.port(), ADMIN_USER, key());
+    }
+
+    /** The user's public key (created on first use), for Settings and team access. */
+    public PublicKeyInfo publicKey() throws IOException {
+        KeyPair key = key();
+        return new PublicKeyInfo(KeyService.authorizedKeysLine(key.getPublic(), keyComment.get()),
+                KeyService.fingerprint(key.getPublic()));
     }
 
     /** Page 2: the read-only check. */

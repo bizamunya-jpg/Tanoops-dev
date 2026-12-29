@@ -21,6 +21,7 @@ import co.tano.tanoops.ssh.StepRunner;
 import co.tano.tanoops.store.LocalRegistry;
 import java.io.IOException;
 import java.net.http.HttpClient;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -71,6 +72,11 @@ public final class AppContext implements AutoCloseable {
         this.logs = new LogService(servers::connectWithKey, steps);
         this.diagnosis = new DiagnosisService(DiagnosisService.Resolver.SYSTEM, DiagnosisService.Probe.SYSTEM,
                 servers::connectWithKey, steps);
+    }
+
+    /** Where TanoOps keeps its files on this computer (apps.json, known_hosts, master-password). */
+    public static Path dataFolder() {
+        return Path.of(System.getProperty("user.home"), ".tanoops");
     }
 
     public BackgroundExecutor executor() {

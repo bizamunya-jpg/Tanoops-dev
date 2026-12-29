@@ -86,6 +86,12 @@ public final class Navigator {
         show(Screen.DASHBOARD);
     }
 
+    /** Called by Settings after signing out of GitHub. */
+    public void signedOut() {
+        context.signedIn(null);
+        show(Screen.SIGN_IN);
+    }
+
     private Object createController(Class<?> type) {
         try {
             try {

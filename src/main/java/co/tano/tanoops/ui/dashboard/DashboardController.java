@@ -4,10 +4,15 @@ import co.tano.tanoops.app.AppContext;
 import co.tano.tanoops.app.Navigator;
 import co.tano.tanoops.deploy.Diagnosis;
 import co.tano.tanoops.model.HealthReport;
+import co.tano.tanoops.model.ServerInfo;
 import co.tano.tanoops.service.HealthService;
+import co.tano.tanoops.ssh.HostKeyException;
+import co.tano.tanoops.ssh.HostKeyStore;
 import co.tano.tanoops.store.LocalRegistry;
+import co.tano.tanoops.ui.common.ConfirmDialog;
 import co.tano.tanoops.ui.common.Errors;
 import co.tano.tanoops.ui.common.Format;
+import co.tano.tanoops.ui.common.HostKeyDialog;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,10 +25,12 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
- * App cards with server and environment health; the health check on sign-in.
+ * App cards with server and environment health; the health check on sign-in; New app,
+ * Add existing app (one a teammate set up) and Settings.
  *
  * <p>Shows the newest known status at once, then checks every server again (all at the
  * same time) on opening and every minute while the screen is open.
@@ -31,6 +38,9 @@ import javafx.util.Duration;
 public class DashboardController {
 
     static final Duration REFRESH = Duration.minutes(1);
+
+    private static final String NO_APPS = "No apps yet. New app sets up a fresh GoDaddy VPS and deploys test, "
+            + "staging and production from GitHub. Add existing app adds one a teammate already set up.";
 
     /** The health report shows after each check until it is hidden; hidden stays hidden until TanoOps restarts. */
     private static final AtomicBoolean REPORT_DISMISSED = new AtomicBoolean();
@@ -44,6 +54,7 @@ public class DashboardController {
     @FXML private Label message;
     @FXML private Label checkedAt;
     @FXML private Button refreshButton;
+    @FXML private Button addExistingButton;
     @FXML private FlowPane cards;
     @FXML private VBox report;
     @FXML private VBox reportItems;
@@ -75,8 +86,7 @@ public class DashboardController {
         if (apps.isEmpty()) {
             cards.getChildren().clear();
             refreshButton.setDisable(true);
-            message.setText("No apps yet. New app sets up a fresh GoDaddy VPS and deploys test, staging and "
-                    + "production from GitHub.");
+            message.setText(NO_APPS);
             return;
         }
         message.setText("");
@@ -175,6 +185,54 @@ public class DashboardController {
         REPORT_DISMISSED.set(true);
         report.setVisible(false);
         report.setManaged(false);
+    }
+
+    @FXML
+    private void addExisting() {
+        AddExistingDialog.show(window()).ifPresent(this::addFrom);
+    }
+
+    /** Reads the app from the server; a new server's fingerprint is confirmed first. */
+    private void addFrom(ServerInfo server) {
+        addExistingButton.setDisable(true);
+        message.setText("Connecting to " + server.host() + "…");
+        context.executor().run(() -> context.apps().addExisting(server, context.hostKeys()), entry -> {
+            addExistingButton.setDisable(false);
+            String name = entry.app().name();
+            context.executor().run(() -> context.apps().apps(), list -> {
+                show(list);
+                message.setText("Added " + name + " from " + server.host() + ".");
+            }, error -> message.setText("Added " + name + ", but the list could not be read: "
+                    + Errors.describe(error)));
+        }, error -> {
+            addExistingButton.setDisable(false);
+            if (error instanceof HostKeyException e && e.status() == HostKeyStore.Status.UNKNOWN) {
+                if (HostKeyDialog.confirmNew(window(), e)) {
+                    context.servers().trust(server, e.presentedFingerprint());
+                    addFrom(server);
+                } else {
+                    message.setText("Not added: the fingerprint was not confirmed.");
+                }
+                return;
+            }
+            if (error instanceof HostKeyException e) {
+                HostKeyDialog.showChanged(window(), e);
+                message.setText("Not added: the server's key changed.");
+                return;
+            }
+            message.setText(apps.isEmpty() ? NO_APPS : "");
+            ConfirmDialog.error(window(), "Could not add the app", Errors.describe(error));
+        });
+    }
+
+    @FXML
+    private void settings() {
+        timer.stop();
+        navigator.show(Navigator.Screen.SETTINGS);
+    }
+
+    private Window window() {
+        return cards.getScene().getWindow();
     }
 
     @FXML

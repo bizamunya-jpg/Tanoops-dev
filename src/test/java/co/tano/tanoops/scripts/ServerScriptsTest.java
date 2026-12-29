@@ -59,7 +59,8 @@ class ServerScriptsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"check-server.sh", "prepare-server.sh", "disable-password-login.sh", "deploy.sh",
-            "nginx-site.sh", "ports-free.sh", "tanoops-watcher.sh", "deploy-key.sh", "setup-env.sh", "status.sh", "diagnose.sh"})
+            "nginx-site.sh", "ports-free.sh", "tanoops-watcher.sh", "deploy-key.sh", "setup-env.sh", "status.sh", "diagnose.sh",
+            "team-keys.sh"})
     void isValidBash(String script) throws Exception {
         assumeTrue(haveBash(), "bash not installed");
         Path file = dir.resolve(script);

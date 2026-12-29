@@ -17,6 +17,8 @@
         <Pane HBox.hgrow="ALWAYS"/>
         <Label fx:id="checkedAt" styleClass="muted"/>
         <Button fx:id="refreshButton" text="Check now" onAction="#refresh"/>
+        <Button text="Settings" onAction="#settings"/>
+        <Button fx:id="addExistingButton" text="Add existing app" onAction="#addExisting"/>
         <Button text="New app" styleClass="primary" onAction="#newApp"/>
     </HBox>
     <VBox fx:id="report" spacing="8" styleClass="health-report">

@@ -33,7 +33,7 @@ import javafx.stage.Window;
 /**
  * One app: three environment panels with status, recent deploys and actions, and the
  * operations: edit values, roll back, deploy again, change settings, HTTPS, protect
- * production, add a build check.
+ * production, add a build check, team access.
  *
  * <p>Opened with the app's name. One operation runs at a time; its output shows below
  * the panels. Production changes ask for the app name to be typed. Work goes through
@@ -55,6 +55,7 @@ public class AppDetailController implements Navigator.Opens<String> {
     @FXML private Button refreshButton;
     @FXML private Button protectButton;
     @FXML private Button ciButton;
+    @FXML private Button teamButton;
     @FXML private HBox environments;
     @FXML private VBox work;
     @FXML private Label workTitle;
@@ -349,6 +350,13 @@ public class AppDetailController implements Navigator.Opens<String> {
         }, this::failed);
     }
 
+    @FXML
+    private void teamAccess() {
+        if (!busy && entry != null) {
+            TeamDialog.show(window(), context, entry);
+        }
+    }
+
     /** Runs {@code work} in the background with its output in the work area; one at a time. */
     private <T> void operation(String what, Callable<T> work, Consumer<T> onDone, Consumer<Throwable> onError) {
         setBusy(true);
@@ -394,6 +402,7 @@ public class AppDetailController implements Navigator.Opens<String> {
         }
         protectButton.setDisable(value || entry == null || entry.app().environment("prod").isEmpty());
         ciButton.setDisable(value || entry == null);
+        teamButton.setDisable(value || entry == null);
     }
 
     @FXML
